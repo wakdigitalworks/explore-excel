@@ -37,9 +37,7 @@ jobs:
           # Public, optional: the Cloudflare Web Analytics token (Settings > Secrets and variables >
           # Actions > Variables). Empty = no analytics script, same as an empty .env.local.
           NEXT_PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.NEXT_PUBLIC_CF_ANALYTICS_TOKEN }}
-        # TEMPORARY flag: Next.js 15 left official support in Oct 2026 and OpenNext now refuses to build it
-        # without this flag (your own computer will hit the same stop). Remove the flag once the site is on Next.js 16.
-        run: npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+        run: npx opennextjs-cloudflare build
 
       - name: Publish to the existing explore-excel-site Worker
         env:
