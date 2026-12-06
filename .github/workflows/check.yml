@@ -22,6 +22,6 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build with OpenNext (same as the deploy)
-        run: npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+        run: npx opennextjs-cloudflare build
       - name: Validate the Worker without publishing
         run: npx wrangler deploy --dry-run
