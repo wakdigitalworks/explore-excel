@@ -1,0 +1,48 @@
+name: Deploy exploreexcel.com
+
+# Goes live when a change is merged into main (after your approval), or by hand:
+# Actions > "Deploy exploreexcel.com" > Run workflow.
+# It runs the same commands as "npm run deploy" on your computer, with the same wrangler.toml,
+# so the D1 database, the Worker's secrets (GEMINI_API_KEY, RESEND_API_KEY) and the custom
+# domain stay exactly as they are. wrangler.toml has no routes, so the domain is never touched.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-explore-excel   # never two deploys at once
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (exact versions from package-lock.json)
+        run: npm ci
+
+      - name: Build with OpenNext
+        env:
+          # Public, optional: the Cloudflare Web Analytics token (Settings > Secrets and variables >
+          # Actions > Variables). Empty = no analytics script, same as an empty .env.local.
+          NEXT_PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.NEXT_PUBLIC_CF_ANALYTICS_TOKEN }}
+        # TEMPORARY flag: Next.js 15 left official support in Oct 2026 and OpenNext now refuses to build it
+        # without this flag (your own computer will hit the same stop). Remove the flag once the site is on Next.js 16.
+        run: npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+
+      - name: Publish to the existing explore-excel-site Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx opennextjs-cloudflare deploy

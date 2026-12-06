@@ -1,0 +1,27 @@
+name: Check
+
+# Runs on every Pull Request: builds the site (next build also type-checks) and asks Wrangler to validate the Worker without
+# publishing anything. Uses no secrets. Branch protection requires this "build" check to pass
+# before a Pull Request can be merged.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build with OpenNext (same as the deploy)
+        run: npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+      - name: Validate the Worker without publishing
+        run: npx wrangler deploy --dry-run
