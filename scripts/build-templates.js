@@ -1406,7 +1406,6 @@ function methodSheet(wb, name, orderColumn, tint) {
   const iC = L(S.intCol), iG = L(S.intCol + nd - 1);
   const pH = L(S.payCol), pL = L(S.payCol + nd - 1);
   const bM = L(S.balCol), bQ = L(S.balCol + nd - 1);
-  const fV = L(S.flagCol), fZ = L(S.flagCol + nd - 1);
   const oC = L(S.intCol), oG = L(S.intCol + nd - 1); // order row shares C..G
 
   setup(ws, {

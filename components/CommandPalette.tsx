@@ -99,9 +99,18 @@ export default function CommandPalette({ items }: { items: SearchItem[] }) {
     };
   }, [open]);
 
-  useEffect(() => {
+  // Reset the highlighted row whenever the query changes.
+  //
+  // Done during render rather than in an effect: React re-runs this component
+  // immediately without committing the stale highlight to the DOM, where an
+  // effect would paint the old row first and then correct it on every
+  // keystroke. This is React's documented "adjusting state when a prop
+  // changes" pattern, and it is what react-hooks/set-state-in-effect asks for.
+  const [queryAtLastReset, setQueryAtLastReset] = useState(query);
+  if (query !== queryAtLastReset) {
+    setQueryAtLastReset(query);
     setActive(0);
-  }, [query]);
+  }
 
   useEffect(() => {
     listRef.current
