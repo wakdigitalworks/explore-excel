@@ -3,7 +3,7 @@ name: Deploy exploreexcel.com
 # Goes live when a change is merged into main (after your approval), or by hand:
 # Actions > "Deploy exploreexcel.com" > Run workflow.
 # It runs the same commands as "npm run deploy" on your computer, with the same wrangler.toml,
-# so the D1 database, the Worker's secrets (GEMINI_API_KEY, RESEND_API_KEY) and the custom
+# so the D1 database, the AI binding, the Worker's secrets (RESEND_API_KEY) and the custom
 # domain stay exactly as they are. wrangler.toml has no routes, so the domain is never touched.
 on:
   push:

@@ -7,6 +7,11 @@ compatibility_flags = ["nodejs_compat"]
 directory = ".open-next/assets"
 binding = "ASSETS"
 
+# Free AI for /ai/formula-assistant/ (Cloudflare Workers AI). No API key needed;
+# the free plan includes 10,000 neurons a day. See app/api/assistant/route.ts.
+[ai]
+binding = "AI"
+
 # Subscriber storage.
 [[d1_databases]]
 binding = "DB"

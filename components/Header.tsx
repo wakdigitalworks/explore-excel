@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import CommandPalette, { type SearchItem } from './CommandPalette';
 import MobileMenu, { type MobileMenuGroup } from './MobileMenu';
+import DropdownCloser from './DropdownCloser';
 import { getAllFormulas } from '@/lib/content';
 import { TEMPLATES } from '@/lib/templates';
 import { getGuides } from '@/lib/articles';
@@ -115,7 +116,7 @@ function buildMobileGroups(formulaGroups: ReturnType<typeof buildFormulaGroups>)
         { href: '/formulas/', label: 'All formulas' },
         ...formulaGroups.map((g) => ({
           href: `/formulas/category/${g.slug}/`,
-          label: g.label,
+          label: g.label.charAt(0).toUpperCase() + g.label.slice(1),
           sub: `${g.count} formula${g.count === 1 ? '' : 's'}`,
         })),
       ],
@@ -241,6 +242,7 @@ export default function Header() {
             <span className="cta-short">Templates</span>
           </Link>
           <MobileMenu groups={mobileGroups} />
+          <DropdownCloser />
         </div>
       </nav>
     </header>
