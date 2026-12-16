@@ -574,6 +574,14 @@ function spillValues(fn: string, args: string[], ctx: Ctx): CellValue[] | null {
     values = inner;
   } else {
     const source = parseRange(args[0] ?? '');
+    if (source && source.c2 !== source.c) {
+      // This grid shows one column of results. Sorting or filtering several
+      // columns at once works in Excel and in the practice file, not here.
+      throw new FormulaError(
+        '#SPILL!',
+        `${fn} over several columns returns a whole table. Try it in the practice file, or use one column here, such as D2:D7.`
+      );
+    }
     const vs = rangeValues(ctx.sheet, source);
     if (!vs || !source) throw new FormulaError('#REF!');
     for (let i = 0; i < vs.length; i++) ctx.cells.push({ c: source.c, r: i });
@@ -977,13 +985,28 @@ function callFunction(fn: string, args: string[], ctx: Ctx): CellValue {
       const a = fromSerial(num(val(0)));
       const b = fromSerial(num(val(1)));
       const unit = String(val(2) ?? 'd').toLowerCase();
-      if (unit === 'd') return Math.round((b.getTime() - a.getTime()) / 86400000);
+      const DAY = 86400000;
+      // Excel returns #NUM! when the start date is after the end date.
+      if (a.getTime() > b.getTime()) throw new FormulaError('#NUM!', 'the start date is after the end date');
+      if (unit === 'd') return Math.round((b.getTime() - a.getTime()) / DAY);
       let months =
         (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth());
       if (b.getUTCDate() < a.getUTCDate()) months--;
       if (unit === 'm') return months;
       if (unit === 'y') return Math.floor(months / 12);
-      throw new FormulaError('#NUM!');
+      if (unit === 'ym') return months % 12;
+      if (unit === 'md') {
+        if (b.getUTCDate() >= a.getUTCDate()) return b.getUTCDate() - a.getUTCDate();
+        // Borrow the length of the month before the end date.
+        const prevMonthDays = new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), 0)).getUTCDate();
+        return prevMonthDays - a.getUTCDate() + b.getUTCDate();
+      }
+      if (unit === 'yd') {
+        let start = Date.UTC(b.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate());
+        if (start > b.getTime()) start = Date.UTC(b.getUTCFullYear() - 1, a.getUTCMonth(), a.getUTCDate());
+        return Math.round((b.getTime() - start) / DAY);
+      }
+      throw new FormulaError('#NUM!', 'the unit must be "Y", "M", "D", "YM", "YD" or "MD"');
     }
     case 'NETWORKDAYS': {
       const a = fromSerial(num(val(0)));
