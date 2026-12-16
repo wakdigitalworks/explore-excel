@@ -45,10 +45,10 @@ demo:
 mistakes:
   - level: error
     title: No default when nothing matches
-    body: IFS has no else. If every condition is false you get #N/A. Add TRUE as the final condition with your catch-all value — TRUE is always true, so it acts as the else.
+    body: 'IFS has no else. If every condition is false you get #N/A. Add TRUE as the final condition with your catch-all value — TRUE is always true, so it acts as the else.'
   - level: error
     title: Not available in Excel 2016
-    body: IFS arrived in Excel 2019. Earlier versions return #NAME?. Nested IF works everywhere, which is still a reason to use it for files that leave your organization.
+    body: 'IFS arrived in Excel 2019. Earlier versions return #NAME?. Nested IF works everywhere, which is still a reason to use it for files that leave your organization.'
   - level: warning
     title: Conditions in the wrong order
     body: The first true condition wins and the rest are never evaluated. Testing C2<=90 before C2<=30 means everything under 30 is caught by the wrong branch. Order from most specific to least.

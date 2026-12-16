@@ -126,6 +126,23 @@ input { font-family: inherit; font-size: inherit; }
   color: var(--ink-500); font-size: 14px; background: var(--paper-alt); transition: 0.15s;
 }
 .searchbtn:hover { border-color: var(--ink-300); }
+.search-ic { width: 15px; height: 15px; flex-shrink: 0; }
+.menubtn {
+  display: none; align-items: center; justify-content: center; width: 38px; height: 36px;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; color: var(--ink-900);
+}
+.menubtn svg { width: 19px; height: 19px; }
+.mmenu {
+  position: fixed; left: 0; right: 0; top: 66px; bottom: 0; z-index: 150;
+  background: #fff; border-top: 1px solid var(--line); overflow-y: auto;
+}
+.mmenu-in { max-width: var(--shell); margin: 0 auto; padding: 10px 24px 40px; }
+.mmenu-group { padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+.mmenu-group:last-child { border-bottom: 0; }
+.mmenu-h { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-500); margin-bottom: 6px; }
+.mmenu a { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 0; font-size: 16px; font-weight: 500; color: var(--ink-900); }
+.mmenu a:hover .mmenu-t { color: var(--em-700); }
+.mmenu-s { font-size: 13px; font-weight: 400; color: var(--ink-500); white-space: nowrap; }
 .kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; background: #fff; color: var(--ink-500); }
 
 .btn {
@@ -222,6 +239,7 @@ input { font-family: inherit; font-size: inherit; }
 .card.ai .ic { background: #e6f1fb; color: var(--blue); }
 
 .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 11px; }
+.fgrid-foot { margin-top: 22px; text-align: center; }
 .fchip { background: #fff; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 13px 15px; transition: 0.15s; display: block; }
 .fchip:hover { border-color: var(--em-700); background: #fbfefd; }
 .fchip .fn { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--em-700); margin-bottom: 3px; }
@@ -327,6 +345,8 @@ input { font-family: inherit; font-size: inherit; }
   .side { position: static; flex-direction: row; flex-wrap: wrap; margin-bottom: 30px; }
   .side-card { flex: 1; min-width: 230px; }
   .nav-links { display: none; }
+  .menubtn { display: inline-flex; }
+  .searchbtn .kbd { display: none; }
   .foot-in { grid-template-columns: 1fr 1fr; gap: 26px; }
 }
 
@@ -338,15 +358,22 @@ input { font-family: inherit; font-size: inherit; }
   .sec-head h1, .sec-head h2 { font-size: 27px; }
   .sec { padding: 52px 0; }
   .hero { padding: 44px 0 42px; }
-  .searchbtn span:first-child { display: none; }
+  .searchbtn .search-txt { display: none; }
+  .searchbtn { padding: 0 11px; }
   .nav-right .btn-p { padding: 0 12px; font-size: 13.5px; }
-  .nav-in { gap: 12px; }
+  .nav-in { gap: 12px; padding: 0 16px; }
+  .mmenu-in { padding: 6px 16px 40px; }
   .nav-right { gap: 8px; }
   .cta-long { display: none; }
   .cta-short { display: inline; }
   .lede { font-size: 17px; }
   .foot-in { grid-template-columns: 1fr; }
   .dl { flex-direction: column; align-items: flex-start; }
+}
+
+/* Small phones: the menu already lists Free templates, so the button goes. */
+@media (max-width: 430px) {
+  .nav-right .btn-p { display: none; }
 }
 
 /* ---------- command palette ---------- */

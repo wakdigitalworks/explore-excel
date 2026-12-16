@@ -47,10 +47,10 @@ demo:
 mistakes:
   - level: error
     title: Not available before Excel 2021
-    body: UNIQUE returns #NAME? in Excel 2019 and earlier. Use Remove Duplicates from the Data tab instead, remembering that it changes the data in place rather than producing a live list.
+    body: 'UNIQUE returns #NAME? in Excel 2019 and earlier. Use Remove Duplicates from the Data tab instead, remembering that it changes the data in place rather than producing a live list.'
   - level: error
     title: The spill range is blocked
-    body: UNIQUE needs empty cells beneath it. Anything in the way returns #SPILL!. Because the number of distinct values changes as data is added, leave more room than you currently need.
+    body: 'UNIQUE needs empty cells beneath it. Anything in the way returns #SPILL!. Because the number of distinct values changes as data is added, leave more room than you currently need.'
   - level: warning
     title: Trailing spaces create false duplicates
     body: A value of North and one with a trailing space are different values, so both appear in the result. This is the most common reason a unique list comes back longer than expected. Wrap the range in TRIM to be sure.

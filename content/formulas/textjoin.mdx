@@ -44,13 +44,13 @@ demo:
 mistakes:
   - level: error
     title: Not available in Excel 2016 or earlier
-    body: TEXTJOIN arrived in Excel 2019. Open the file in 2016 and every TEXTJOIN becomes #NAME?. If the file leaves your organization, chain with ampersands instead or check what the recipient runs.
+    body: 'TEXTJOIN arrived in Excel 2019. Open the file in 2016 and every TEXTJOIN becomes #NAME?. If the file leaves your organization, chain with ampersands instead or check what the recipient runs.'
   - level: warning
     title: Setting ignore_empty to FALSE
     body: With FALSE, blank cells still produce a delimiter, so you get "North,,South" with a gap in the middle. This is occasionally deliberate for fixed-width output, but it is usually a mistake.
   - level: warning
     title: The 32767 character limit
-    body: The result cannot exceed a cell's capacity. Joining a very long column returns #VALUE!. If you are near the limit, the output probably belongs somewhere other than a single cell.
+    body: 'The result cannot exceed a cell''s capacity. Joining a very long column returns #VALUE!. If you are near the limit, the output probably belongs somewhere other than a single cell.'
   - level: warning
     title: Numbers lose their formatting
     body: A cell displaying $1,234.00 joins as 1234. Formatting is display only. Wrap the value in TEXT with an explicit format if the appearance matters.

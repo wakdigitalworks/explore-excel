@@ -53,7 +53,7 @@ mistakes:
     body: Every extra condition in an AND makes the result harder to satisfy, never easier. If adding a condition should widen the net rather than narrow it, OR is the function you want.
   - level: warning
     title: Text and blanks are ignored rather than treated as false
-    body: A condition that evaluates to text is skipped entirely. If every argument is skipped, AND returns #VALUE!. This matters when conditions reference cells that might be empty.
+    body: 'A condition that evaluates to text is skipped entirely. If every argument is skipped, AND returns #VALUE!. This matters when conditions reference cells that might be empty.'
 faq:
   - q: What is the difference between AND and OR?
     a: AND needs every condition to be true. OR needs at least one. They can be nested inside each other — AND(A, OR(B, C)) — to build any rule you need, though beyond two levels it is usually clearer to add a helper column.

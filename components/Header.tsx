@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import CommandPalette, { type SearchItem } from './CommandPalette';
+import MobileMenu, { type MobileMenuGroup } from './MobileMenu';
 import { getAllFormulas } from '@/lib/content';
 import { TEMPLATES } from '@/lib/templates';
 import { getGuides } from '@/lib/articles';
@@ -106,9 +107,42 @@ function buildFormulaGroups() {
     .sort((a, b) => b.count - a.count);
 }
 
+function buildMobileGroups(formulaGroups: ReturnType<typeof buildFormulaGroups>): MobileMenuGroup[] {
+  return [
+    {
+      title: 'Formulas',
+      links: [
+        { href: '/formulas/', label: 'All formulas' },
+        ...formulaGroups.map((g) => ({
+          href: `/formulas/category/${g.slug}/`,
+          label: g.label,
+          sub: `${g.count} formula${g.count === 1 ? '' : 's'}`,
+        })),
+      ],
+    },
+    {
+      title: 'Learn',
+      links: [
+        { href: '/templates/', label: 'Free templates', sub: `${TEMPLATES.length} downloads` },
+        { href: '/learn/', label: 'Guides' },
+        { href: '/blog/', label: 'Blog' },
+        { href: '/ai/formula-assistant/', label: 'AI formula assistant' },
+      ],
+    },
+    {
+      title: 'About',
+      links: [
+        { href: '/about/', label: 'About Explore Excel' },
+        { href: '/contact/', label: 'Contact' },
+      ],
+    },
+  ];
+}
+
 export default function Header() {
   const searchItems = buildSearchIndex();
   const formulaGroups = buildFormulaGroups();
+  const mobileGroups = buildMobileGroups(formulaGroups);
 
   return (
     <header className="nav">
@@ -206,6 +240,7 @@ export default function Header() {
             <span className="cta-long">Free templates</span>
             <span className="cta-short">Templates</span>
           </Link>
+          <MobileMenu groups={mobileGroups} />
         </div>
       </nav>
     </header>

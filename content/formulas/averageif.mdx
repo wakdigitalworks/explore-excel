@@ -46,8 +46,8 @@ demo:
       formula: '=ROUND(AVERAGEIF(B2:B7, "North", D2:D7), 0)'
 mistakes:
   - level: error
-    title: No matches gives #DIV/0!
-    body: When nothing meets the condition there is nothing to divide by, so AVERAGEIF returns #DIV/0! rather than zero. This is correct — the average of no values does not exist — but it needs handling. Wrap it in IFERROR for anything a reader will see.
+    title: 'No matches gives #DIV/0!'
+    body: 'When nothing meets the condition there is nothing to divide by, so AVERAGEIF returns #DIV/0! rather than zero. This is correct — the average of no values does not exist — but it needs handling. Wrap it in IFERROR for anything a reader will see.'
   - level: warning
     title: Empty cells are skipped, not counted as zero
     body: This is the important difference from SUMIF. A blank in average_range is left out of both the total and the count, so the average is of the cells that have values. If blanks genuinely mean zero, the answer will be too high.
@@ -60,7 +60,7 @@ mistakes:
 faq:
   - q: What is the difference between AVERAGEIF and AVERAGEIFS?
     a: AVERAGEIF takes one condition, AVERAGEIFS takes many, and the argument order differs — AVERAGEIFS puts the range being averaged first. Using AVERAGEIFS everywhere avoids having to remember which is which.
-  - q: How do I stop AVERAGEIF returning #DIV/0!?
+  - q: 'How do I stop AVERAGEIF returning #DIV/0!?'
     a: Wrap it — =IFERROR(AVERAGEIF(...), "No data"). Do not replace it with zero, because zero is a real average and "nothing matched" is not the same thing.
   - q: Does AVERAGEIF ignore blank cells?
     a: Yes, and this is its most important behavior. Blanks are excluded from the calculation entirely. If a blank should count as zero, replace the blanks in the data rather than working around it in the formula.

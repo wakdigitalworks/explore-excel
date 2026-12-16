@@ -26,6 +26,28 @@ const matter = require('gray-matter');
 const ROOT = path.join(__dirname, '..');
 const OUT_FILE = path.join(ROOT, 'lib', 'content-data.generated.ts');
 
+/**
+ * YAML treats " #" as the start of a comment, so an unquoted value such as
+ *   body: This returns #VALUE!. Check the ranges.
+ * is silently cut to "This returns". Excel error names (#N/A, #VALUE!,
+ * #NAME?) appear all over this site's content, and twenty formula pages
+ * once lost the rest of a sentence this way. Fail the build instead, with
+ * the file and line, so the value gets quoted.
+ */
+function checkUnquotedHash(file, raw) {
+  const fm = raw.match(/^---\n([\s\S]*?)\n---/);
+  if (!fm) return;
+  fm[1].split('\n').forEach((line, i) => {
+    const m = line.match(/^\s*(?:- )?[A-Za-z_]\w*:[ \t]+(.*)$/);
+    const value = m ? m[1] : null;
+    if (value && /\s#/.test(value) && !/^['"\[{|>]/.test(value)) {
+      throw new Error(
+        `${file}:${i + 2}: unquoted value contains " #", which YAML reads as a comment. Wrap the value in single quotes.`
+      );
+    }
+  });
+}
+
 function readDir(dir) {
   const full = path.join(ROOT, 'content', dir);
   if (!fs.existsSync(full)) return [];
@@ -34,6 +56,7 @@ function readDir(dir) {
     .filter((f) => f.endsWith('.mdx'))
     .map((file) => {
       const raw = fs.readFileSync(path.join(full, file), 'utf8');
+      checkUnquotedHash(path.join('content', dir, file), raw);
       const { data, content } = matter(raw);
       return { slug: file.replace(/\.mdx$/, ''), data, body: content };
     });

@@ -13,7 +13,7 @@ syntax: '=DATEDIF(start_date, end_date, unit)'
 arguments:
   - name: start_date
     required: true
-    description: The earlier date. Must not be later than end_date or you get #NUM!.
+    description: 'The earlier date. Must not be later than end_date or you get #NUM!.'
   - name: end_date
     required: true
     description: The later date.
@@ -46,10 +46,10 @@ demo:
 mistakes:
   - level: error
     title: Start date later than end date
-    body: DATEDIF returns #NUM! if the dates are the wrong way round. It does not take an absolute difference. When either date might be missing or mis-entered, guard it with IF before calculating.
+    body: 'DATEDIF returns #NUM! if the dates are the wrong way round. It does not take an absolute difference. When either date might be missing or mis-entered, guard it with IF before calculating.'
   - level: error
     title: The unit must be in quotes
-    body: Write "Y" not Y. Without quotes Excel looks for a defined name called Y and returns #NAME?. This catches people out because the rest of the function looks so simple.
+    body: 'Write "Y" not Y. Without quotes Excel looks for a defined name called Y and returns #NAME?. This catches people out because the rest of the function looks so simple.'
   - level: warning
     title: Excel gives you no help writing it
     body: DATEDIF does not appear in the function list and shows no argument tooltip as you type. It still calculates correctly. The absence is a documentation decision by Microsoft, not a sign it is deprecated in behavior.

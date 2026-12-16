@@ -19,7 +19,7 @@ arguments:
     description: A condition producing TRUE or FALSE for each row, such as B2:B7="North". Must be the same height as the array.
   - name: if_empty
     required: false
-    description: What to return when nothing matches. Without it you get #CALC!.
+    description: 'What to return when nothing matches. Without it you get #CALC!.'
 demo:
   file: Q3 regional sales.xlsx
   columns: [A, B, C, D]
@@ -47,16 +47,16 @@ demo:
 mistakes:
   - level: error
     title: Not available before Excel 2021
-    body: FILTER returns #NAME? in Excel 2019 and earlier. It is a dynamic array function and there is no fallback that behaves the same way. For files that leave your organization, this is the deciding factor.
+    body: 'FILTER returns #NAME? in Excel 2019 and earlier. It is a dynamic array function and there is no fallback that behaves the same way. For files that leave your organization, this is the deciding factor.'
   - level: error
     title: The spill range is blocked
-    body: FILTER needs empty cells below and to the right to place its results. Anything in the way gives #SPILL!. Clear the space rather than trying to make the formula smaller.
+    body: 'FILTER needs empty cells below and to the right to place its results. Anything in the way gives #SPILL!. Clear the space rather than trying to make the formula smaller.'
   - level: warning
     title: Nothing matches and no if_empty is set
-    body: With no third argument, a filter matching nothing returns #CALC!. Always supply if_empty — an empty string or a short message — so a legitimate empty result does not look like a broken formula.
+    body: 'With no third argument, a filter matching nothing returns #CALC!. Always supply if_empty — an empty string or a short message — so a legitimate empty result does not look like a broken formula.'
   - level: warning
     title: The condition must be the same height as the array
-    body: Filtering A2:D7 with a condition built on B2:B8 gives #VALUE!. The condition produces one TRUE or FALSE per row and there has to be exactly one per row of the array.
+    body: 'Filtering A2:D7 with a condition built on B2:B8 gives #VALUE!. The condition produces one TRUE or FALSE per row and there has to be exactly one per row of the array.'
 faq:
   - q: How do I filter and total in one step?
     a: Wrap it. =SUM(FILTER(D2:D7, B2:B7="North")) hands the filtered rows straight to SUM. This is often clearer than SUMIFS once the condition gets complicated, because the condition reads as a condition rather than as alternating range and criteria arguments.

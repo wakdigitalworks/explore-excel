@@ -48,7 +48,7 @@ demo:
 mistakes:
   - level: error
     title: sum_range and criteria_range are different sizes
-    body: This returns #VALUE!. If your sum range is D2:D7, every criteria range must also be six rows. Mixing D2:D7 with B2:B8 fails, and the error message does not tell you which range is wrong.
+    body: 'This returns #VALUE!. If your sum range is D2:D7, every criteria range must also be six rows. Mixing D2:D7 with B2:B8 fails, and the error message does not tell you which range is wrong.'
   - level: error
     title: Putting sum_range last, as in SUMIF
     body: SUMIF is =SUMIF(range, criteria, sum_range). SUMIFS is =SUMIFS(sum_range, range, criteria). The order is reversed and there is no warning — you simply get the wrong number, or a total of zero.
