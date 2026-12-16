@@ -120,14 +120,17 @@ export default async function CategoryPage({ params }: Params) {
 
           <h2 id="other-categories">Other categories</h2>
           <div className="fgrid">
-            {CATEGORIES.filter((c) => c.slug !== category.slug).map((c) => (
-              <Link className="fchip" href={`/formulas/category/${c.slug}/`} key={c.slug}>
-                <div className="fn">{c.h1.replace('Excel ', '')}</div>
-                <div className="fd">
-                  {all.filter((f) => f.category === c.category).length} functions
-                </div>
-              </Link>
-            ))}
+            {CATEGORIES.filter((c) => c.slug !== category.slug).map((c) => {
+              const label = c.h1.replace('Excel ', '');
+              return (
+                <Link className="fchip" href={`/formulas/category/${c.slug}/`} key={c.slug}>
+                  <div className="fn">{label.charAt(0).toUpperCase() + label.slice(1)}</div>
+                  <div className="fd">
+                    {all.filter((f) => f.category === c.category).length} functions
+                  </div>
+                </Link>
+              );
+            })}
           </div>
 
           <p style={{ marginTop: 30 }}>
