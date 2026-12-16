@@ -121,7 +121,7 @@ const head = (opts = {}) => ({ name: HEAD_FONT, size: 10, bold: true, color: { a
  * Must be called before any cell is written -- assigning ws.columns afterwards
  * rebuilds the column collection.
  */
-function setup(ws, { widths, freeze = [0, 0], landscape = false }) {
+function setup(ws, { widths, freeze = [0, 0], landscape = false, titleRow = 0 }) {
   ws.columns = widths.map((w) => ({ width: w }));
   ws.views = [
     {
@@ -141,6 +141,8 @@ function setup(ws, { widths, freeze = [0, 0], landscape = false }) {
     horizontalCentered: true,
     margins: { left: 0.4, right: 0.4, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 },
   };
+  // Long tables repeat their header row on every printed page.
+  if (titleRow) ws.pageSetup.printTitlesRow = `${titleRow}:${titleRow}`;
   ws.headerFooter = { oddFooter: '&L&9Explore Excel&R&9Page &P of &N' };
 }
 
@@ -361,7 +363,7 @@ async function budgetPlanner() {
     '',
     '#Reading the result',
     'Variance is Budgeted minus Actual, so a positive number means you underspent and had money left over.',
-    'Used turns amber at ninety per cent of a category and red once you pass it — ninety being the point where it is still possible to do something about it.',
+    'Used turns amber at ninety percent of a category and red once you pass it — ninety being the point where it is still possible to do something about it.',
     '',
     '#If you add categories',
     'Add the name on the Categories sheet, then copy the last row of the Budget table down. The SUMIFS formula adjusts itself.',
@@ -386,7 +388,7 @@ async function budgetPlanner() {
 
   // --- Transactions -----------------------------------------------
   const ts = wb.addWorksheet('Transactions', { properties: { tabColor: { argb: GREEN } } });
-  setup(ts, { widths: [15, 36, 24, 14, 20], freeze: [0, 5] });
+  setup(ts, { widths: [15, 36, 24, 14, 20], freeze: [0, 4], titleRow: 4 });
   titleBlock(ts, 1, 'Transactions', 'Log every payment here. The Budget sheet reads from it.', 5);
   headerRow(ts, 4, ['Date', 'Description', 'Category', 'Amount', 'Paid by']);
 
@@ -660,7 +662,7 @@ async function invoice() {
 
   // --- Invoice log ------------------------------------------------
   const log = wb.addWorksheet('Invoice log', { properties: { tabColor: { argb: GREEN_DK } } });
-  setup(log, { widths: [18, 32, 15, 15, 15, 14], freeze: [0, 7] });
+  setup(log, { widths: [18, 32, 15, 15, 15, 14], freeze: [0, 7], titleRow: 7 });
   titleBlock(log, 1, 'Invoice log', 'One row per invoice sent', 6);
 
   const LOG_FIRST = 8;
@@ -733,15 +735,15 @@ async function projectTracker() {
   const DAYS = 42;
   const TL = 9; // timeline starts at column I
   setup(ws, {
-    widths: [5, 36, 16, 14, 8, 14, 10, 13].concat(Array(DAYS).fill(3)),
+    widths: [8, 36, 16, 14, 8, 14, 10, 13].concat(Array(DAYS).fill(3)),
     freeze: [8, 6],
     landscape: true,
   });
 
-  titleBlock(ws, 1, 'Project tracker', 'Dates drive the chart. Nothing is drawn by hand.', 8);
+  titleBlock(ws, 1, 'Project tracker', 'Dates drive the chart. Nothing is drawn by hand.', 8 + DAYS);
 
   // The control cell sits in a wide column so the date is never truncated.
-  caption(ws, 3, 1, 'Chart starts');
+  caption(ws, 3, 1, 'Start');
   const startCell = inputCell(ws, 3, 2, 46027, DATE);
   startCell.alignment = { horizontal: 'left' };
 
@@ -877,7 +879,7 @@ async function attendance() {
     '4. The Summary sheet totals the whole team.',
     '',
     '#The codes',
-    'P present, V vacation, S sick, L late, R remote, U unpaid leave, X company holiday. Each one colours its own cell so a month reads at a glance.',
+    'P present, V vacation, S sick, L late, R remote, U unpaid leave, X company holiday. Each one colors its own cell so a month reads at a glance.',
     '',
     '#Why the dropdown matters',
     'A tracker breaks the moment someone types "p" one day and "Present" the next, because COUNTIF treats them as different values. The dropdown makes that impossible, which is why the whole grid carries one.',
@@ -927,7 +929,7 @@ async function attendance() {
     landscape: true,
   });
 
-  titleBlock(ws, 1, 'Attendance and leave', 'Set the month, then fill the grid from the dropdowns', 10);
+  titleBlock(ws, 1, 'Attendance and leave', 'Set the month, then fill the grid from the dropdowns', 2 + DAYS + codes.length);
 
   // Control cell in column B, which is wide enough for "January 2026".
   caption(ws, 3, 1, 'Month');
@@ -1361,7 +1363,7 @@ const DEBTS = [
   ['Medical bill', 3500, 0.0, 100],
 ];
 const EXTRA_PAYMENT = 250;
-const START_SERIAL = 46023; // 1 January 2026
+const START_SERIAL = 46388; // 1 January 2027
 const HORIZON = 120; // ten years of rows; unused months simply show zero
 
 // Debts sheet geometry, shared with the verification script.
@@ -1413,6 +1415,7 @@ function methodSheet(wb, name, orderColumn, tint) {
       .concat(Array(nd).fill(12)).concat([13, 12, 13, 11]).concat(Array(nd).fill(7)),
     freeze: [2, S.head],
     landscape: true,
+    titleRow: S.head,
   });
 
   titleBlock(ws, 1, `${name} method`, 'Every month, every debt, to the dollar', S.flagCol + nd - 1);
@@ -1442,12 +1445,13 @@ function methodSheet(wb, name, orderColumn, tint) {
   for (let d = 0; d < nd; d++) head.push(`Payment ${d + 1}`);
   for (let d = 0; d < nd; d++) head.push(`Balance ${d + 1}`);
   head.push('Total paid', 'Interest', 'Owed after', 'Snowball');
-  for (let d = 0; d < nd; d++) head.push(`t${d + 1}`);
+  for (let d = 0; d < nd; d++) head.push(`m${d + 1}`);
   headerRow(ws, S.head, head);
 
   // Month zero: opening balances, nothing paid yet.
   ws.getCell(S.opening, 1).value = 0;
-  ws.getCell(S.opening, 2).value = { formula: `Debts!$B$${D.startDate}` };
+  // Month zero is the month before the first payment: the balances as they stand.
+  ws.getCell(S.opening, 2).value = { formula: `EDATE(Debts!$B$${D.startDate},-1)` };
   ws.getCell(S.opening, 2).numFmt = DATE;
   for (let d = 0; d < nd; d++) {
     ws.getCell(S.opening, S.balCol + d).value = { formula: `Debts!$B$${D.first + d}` };
@@ -1458,13 +1462,16 @@ function methodSheet(wb, name, orderColumn, tint) {
     const prev = r - 1;
     ws.getCell(r, 1).value = { formula: `A${prev}+1` };
     // EDATE from the fixed start rather than from the previous row, so a long
-    // schedule cannot drift and month ends behave (Jan 31 -> Feb 28).
-    ws.getCell(r, 2).value = { formula: `EDATE(Debts!$B$${D.startDate},A${r})` };
+    // schedule cannot drift and month ends behave (Jan 31 -> Feb 28). Month 1
+    // is the first payment date itself.
+    ws.getCell(r, 2).value = { formula: `EDATE(Debts!$B$${D.startDate},A${r}-1)` };
     ws.getCell(r, 2).numFmt = DATE;
 
-    // Money freed up by debts already cleared, added to the extra payment.
+    const mV = L(S.flagCol), mZ = L(S.flagCol + nd - 1);
+    // Spare money this month: the extra payment, plus every minimum that is not
+    // needed in full because its debt has cleared or is about to.
     ws.getCell(r, S.pool).value = {
-      formula: `Debts!$B$${D.extra}+SUMPRODUCT(($${bM}${prev}:$${bQ}${prev}<=0)*$${oC}$${S.minRow}:$${oG}$${S.minRow})`,
+      formula: `Debts!$B$${D.extra}+SUM($${oC}$${S.minRow}:$${oG}$${S.minRow})-SUM(${mV}${r}:${mZ}${r})`,
     };
 
     for (let d = 0; d < nd; d++) {
@@ -1475,16 +1482,18 @@ function methodSheet(wb, name, orderColumn, tint) {
       const int = `${L(S.intCol + d)}${r}`;
       const flag = `${L(S.flagCol + d)}${r}`;
 
-      // This debt is the target when it still owes and every higher-priority
-      // debt is already clear.
-      ws.getCell(r, S.flagCol + d).value = {
-        formula: `IF(AND(${bal}>0,SUMPRODUCT(($${oC}$${S.orderRow}:$${oG}$${S.orderRow}<${ord})*($${bM}${prev}:$${bQ}${prev}>0))=0),1,0)`,
-      };
       ws.getCell(r, S.intCol + d).value = {
         formula: `IF(${bal}<=0,0,ROUND(${bal}*${apr}/12,2))`,
       };
+      // The minimum this debt takes, capped at what it owes.
+      ws.getCell(r, S.flagCol + d).value = {
+        formula: `IF(${bal}<=0,0,MIN(${bal}+${int},${min}))`,
+      };
+      // Spare money goes to debts in payoff order. This debt gets what is left
+      // after every higher-priority debt has been cleared, so money freed in the
+      // month a debt clears moves straight on to the next one.
       ws.getCell(r, S.payCol + d).value = {
-        formula: `IF(${bal}<=0,0,MIN(${bal}+${int},${min}+${flag}*$${L(S.pool)}${r}))`,
+        formula: `IF(${bal}<=0,0,MIN(${bal}+${int},${flag}+MAX(0,$${L(S.pool)}${r}-SUMPRODUCT(($${oC}$${S.orderRow}:$${oG}$${S.orderRow}<${ord})*($${bM}${prev}:$${bQ}${prev}+$${iC}${r}:$${iG}${r}-$${mV}${r}:$${mZ}${r})))))`,
       };
       ws.getCell(r, S.balCol + d).value = {
         formula: `ROUND(${bal}+${int}-${L(S.payCol + d)}${r},2)`,
@@ -1547,12 +1556,12 @@ async function debtPayoff() {
       'Both pay every minimum every month, then throw all spare money at one debt until it clears. Snowball picks the smallest balance, so debts disappear quickly and it feels like progress. Avalanche picks the highest rate, which always costs less in total interest. The comparison sheet puts numbers on that trade.',
       '#Rolling payments',
       'When a debt clears, its minimum is not spare cash — it joins the extra payment and attacks the next debt. That is what makes either method finish years earlier than paying minimums alone, and it is why the pool column grows as you go down.',
-      '#Two simplifications, stated plainly',
-      'Minimum payments are treated as fixed, where a real credit card recalculates its minimum as the balance falls. And in the month a debt clears, any leftover from the extra payment waits until the next month rather than moving to the next debt immediately. Both make the schedule slightly cautious, never optimistic.',
+      '#One simplification, and how a cleared debt rolls on',
+      'Minimum payments are treated as fixed, where a real credit card recalculates its minimum as the balance falls, so the schedule is slightly cautious. In the month a debt clears, whatever is left of that month\u2019s money moves straight on to the next debt, as it would if you paid them on the same day.',
       '#The check on the Debts sheet',
       'If a minimum payment is smaller than that month’s interest, the balance grows no matter what you pay and the debt never clears. The check names that before you build a plan on it.',
       '#The working columns',
-      'The pool and the small t1 to t5 flags on the right of each schedule are the calculation showing itself: the pool is the spare money available that month, and the flag marks which debt is receiving it. Leave them alone, but look at them if you want to see how the roll works.',
+      'The snowball column and the small m1 to m5 columns on the right of each schedule are the calculation showing itself: the snowball is the spare money available that month, and m1 to m5 are the minimum each debt takes. Leave them alone, but look at them if you want to see how the roll works.',
     ]);
 
   // ---------------- Debts ----------------
@@ -1562,6 +1571,7 @@ async function debtPayoff() {
 
   headerRow(ws, D.head, ['Debt', 'Balance', 'Rate', 'Minimum payment',
                          'Snowball order', 'Avalanche order']);
+  ws.getRow(D.head).height = 30; // room for the two-line header
   DEBTS.forEach(([name, bal, apr, min], i) => {
     const r = D.first + i;
     ws.getCell(r, 1).value = name;
@@ -1626,7 +1636,8 @@ async function debtPayoff() {
   chk.font = { name: HEAD_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
   chk.fill = fill(MINT);
   chk.border = box;
-  chk.alignment = { horizontal: 'center' };
+  chk.alignment = { horizontal: 'left', indent: 1 };
+  ws.mergeCells(D.check, 2, D.check, 6);
 
   // ---------------- Schedules ----------------
   methodSheet(wb, 'Snowball', 'E', GREEN);
@@ -1684,7 +1695,7 @@ async function debtPayoff() {
 // ---------------------------------------------------------------
 
 const PO_SETTINGS = [
-  ['Business name', 'Your Business Ltd'],
+  ['Business name', 'Your Business LLC'],
   ['Address line 1', '12 Example Street'],
   ['Address line 2', 'Columbus'],
   ['State and ZIP', 'OH 43004'],
@@ -1702,7 +1713,7 @@ const PO_LINES = [
   ['Freight and handling', 1, 85],
 ];
 
-/** Raised and expected dates are static inputs; ageing measures against TODAY. */
+/** Raised and expected dates are static inputs; aging measures against TODAY. */
 const PO_LOG = [
   ['PO-1041', 'Northaero Supplies', 46210, 46231, 2174.46, 2174.46],
   ['PO-1042', 'Southend Components', 46215, 46236, 3480.0, 0],
@@ -1738,10 +1749,10 @@ async function purchaseOrder() {
       'On the Purchase Order sheet fill the blue cells — PO number, date, the vendor block, and the line items. Quantity times unit price gives the line total, tax comes from Settings, and the page is already set to print on one sheet.',
       '#The log is the point',
       'A purchase order on its own is paperwork. The log is what stops an order being forgotten: add a row as you send each one, put the value received against it as goods arrive, and the Days late and Delivery status columns take care of themselves.',
-      '#How ageing works here',
-      'Ageing runs from the expected delivery date against today, so it changes every time you open the file. An order is On schedule until that date passes, then moves through the 30, 60 and 90 day buckets. Once the received value matches the order value it drops out entirely and reads Received.',
+      '#How aging works here',
+      'Aging runs from the expected delivery date against today, so it changes every time you open the file. An order is On schedule until that date passes, then moves through the 30, 60 and 90 day buckets. Once the received value matches the order value it drops out entirely and reads Received.',
       '#Partial deliveries',
-      'Put what has actually arrived in the Received column, not the whole order value. Outstanding is the difference, and a partly delivered order stays in the ageing until the balance turns up — which is exactly when you want to be chasing it.',
+      'Put what has actually arrived in the Received column, not the whole order value. Outstanding is the difference, and a partly delivered order stays in the aging until the balance turns up — which is exactly when you want to be chasing it.',
       '#The sample dates will age',
       'The five example orders use fixed dates from when this file was built, so before long they will all read as badly overdue. Delete them and enter your own; nothing else depends on them.',
     ]);
@@ -1884,8 +1895,8 @@ async function purchaseOrder() {
 
   // ---------------- PO Log ----------------
   const lg = wb.addWorksheet('PO Log', { properties: { tabColor: { argb: GREEN_DK } } });
-  setup(lg, { widths: [12, 22, 11, 11, 13, 12, 13, 11, 15, 2, 14], freeze: [2, PO.logHead] });
-  titleBlock(lg, 1, 'Purchase Order Log', 'Ageing runs from the expected delivery date', 11);
+  setup(lg, { widths: [12, 22, 11, 11, 13, 12, 13, 11, 15, 2, 14], freeze: [2, PO.logHead], titleRow: PO.logHead });
+  titleBlock(lg, 1, 'Purchase Order Log', 'Aging runs from the expected delivery date', 11);
 
   lg.getCell(PO.logToday, 1).value = "Today's date";
   lg.getCell(PO.logToday, 1).font = { name: BODY_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
@@ -1895,7 +1906,7 @@ async function purchaseOrder() {
   today.font = { name: BODY_FONT, size: 10, bold: true, color: { argb: INK } };
   today.fill = fill(MINT);
   today.border = box;
-  lg.getCell(PO.logToday, 4).value = 'Ageing is measured against this. It updates every time you open the file.';
+  lg.getCell(PO.logToday, 4).value = 'Aging is measured against this. It updates every time you open the file.';
   lg.getCell(PO.logToday, 4).font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
 
   headerRow(lg, PO.logHead, ['PO no.', 'Vendor', 'Raised', 'Expected', 'Order value',
@@ -1940,7 +1951,7 @@ async function purchaseOrder() {
   setup(sm, { widths: [26, 14, 16, 14, 44] });
   titleBlock(sm, 1, 'Commitments Summary', 'All figures pull from the PO Log', 5);
 
-  sectionHeading(sm, 4, 1, 'Ageing profile');
+  sectionHeading(sm, 4, 1, 'Aging profile');
   headerRow(sm, 5, ['Bucket', 'Orders', 'Outstanding', '% of total']);
   PO_BUCKETS.forEach((b, i) => {
     const r = 6 + i;

@@ -33,11 +33,11 @@ export const TEMPLATES: Template[] = [
     title: 'Debt payoff calculator',
     summary: 'Snowball against avalanche, with the interest each one costs',
     description:
-      'Enter up to five debts with balance, rate and minimum payment, then the extra you can afford each month. Two full schedules build themselves — snowball paying the smallest balance first, avalanche the highest rate first — and the comparison shows months to clear, the debt-free date and the interest each method costs. Cleared minimums roll into the next debt automatically, which is what makes either method finish years early.',
+      'Enter up to five debts with balance, rate and minimum payment, then the extra you can afford each month. Two full schedules build themselves — snowball paying the smallest balance first, avalanche the highest rate first — and the comparison shows months to clear, the debt-free date and the interest each method costs. When a debt clears, its minimum rolls into the next one, and any money left over in the month it clears goes straight to the next debt in line.',
     category: 'Personal finance',
     difficulty: 'Intermediate',
     sheets: 5,
-    formulas: ['SUMPRODUCT', 'COUNTIF', 'EOMONTH', 'ROUND'],
+    formulas: ['SUMPRODUCT', 'COUNTIF', 'EDATE', 'ROUND'],
     file: '/downloads/debt-payoff-calculator.xlsx',
   },
   {
@@ -61,7 +61,7 @@ export const TEMPLATES: Template[] = [
     category: 'Personal finance',
     difficulty: 'Beginner',
     sheets: 4,
-    formulas: ['SUMIFS', 'IFERROR', 'COUNTIF'],
+    formulas: ['SUMIFS', 'IFERROR', 'SUM'],
     file: '/downloads/monthly-budget-planner.xlsx',
   },
   {
@@ -103,13 +103,13 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'cash-flow-forecast',
     title: 'Cash flow forecast',
-    summary: '13-week rolling forecast with variance',
+    summary: '13-week rolling forecast with actual against forecast',
     description:
-      'A rolling thirteen-week cash forecast with opening balance, receipts, payments and a running closing position. Includes a variance column against last week so you can see where the forecast drifted and why.',
+      'A rolling thirteen-week cash forecast with opening balance, receipts, payments and a running closing position, flagged whenever it drops below the cash buffer you set. An Actuals sheet takes the real closing balance for each week and shows the variance against the forecast, so you can see where it drifted and why.',
     category: 'Finance',
     difficulty: 'Intermediate',
     sheets: 4,
-    formulas: ['SUMIFS', 'EOMONTH', 'XLOOKUP'],
+    formulas: ['SUM', 'IF', 'ABS'],
     file: '/downloads/cash-flow-forecast.xlsx',
   },
   {
@@ -117,11 +117,11 @@ export const TEMPLATES: Template[] = [
     title: 'Budget vs actual',
     summary: 'Department-level tracking with variance analysis',
     description:
-      'Compare budget against actual by department and month, with absolute and percentage variance, and conditional formatting that flags anything over a threshold you set.',
+      'Compare budget against actual by department and month, with absolute and percentage variance. A dashboard shows year to date by department and the full year by category, and flags anything over or under by more than a tolerance you set.',
     category: 'Finance',
     difficulty: 'Intermediate',
-    sheets: 3,
-    formulas: ['SUMIFS', 'IFERROR', 'ROUND'],
+    sheets: 5,
+    formulas: ['SUMIFS', 'SUMPRODUCT', 'IF'],
     file: '/downloads/budget-vs-actual.xlsx',
   },
   {
@@ -129,11 +129,11 @@ export const TEMPLATES: Template[] = [
     title: 'Bank reconciliation',
     summary: 'Match statement lines against your ledger',
     description:
-      'Paste the bank statement on one sheet and the ledger on another. The template matches on amount and date, flags what did not match, and produces the reconciling items summary.',
+      'Paste the bank statement on one sheet and the ledger on another. Each line is matched one to one on amount, so two payments of the same amount cannot both clear against one statement line. Unmatched lines are flagged, and the reconciliation statement works from the opening balance to deposits in transit and outstanding checks.',
     category: 'Accounting',
     difficulty: 'Advanced',
-    sheets: 5,
-    formulas: ['XLOOKUP', 'COUNTIFS', 'SUMIFS'],
+    sheets: 4,
+    formulas: ['COUNTIF', 'SUMIFS', 'AGGREGATE', 'INDEX'],
     file: '/downloads/bank-reconciliation.xlsx',
   },
   {
@@ -141,11 +141,11 @@ export const TEMPLATES: Template[] = [
     title: 'Inventory tracker',
     summary: 'Stock levels, reorder points and valuation',
     description:
-      'Track quantity on hand, reorder point and lead time by SKU. Highlights items below reorder level and calculates closing inventory value on a periodic basis.',
+      'Track opening quantity, receipts, issues and reorder point by SKU. Closing quantity and value calculate on each row, items at or below their reorder point are flagged, and the summary totals inventory value on a periodic basis.',
     category: 'Operations',
     difficulty: 'Beginner',
     sheets: 3,
-    formulas: ['XLOOKUP', 'IF', 'SUMIFS'],
+    formulas: ['SUMIFS', 'COUNTIFS', 'IF'],
     file: '/downloads/inventory-tracker.xlsx',
   },
   {
@@ -156,20 +156,20 @@ export const TEMPLATES: Template[] = [
       'A receivables register with automatic aging into current, 30, 60 and 90-plus day buckets, plus a follow-up date column that flags what needs chasing this week.',
     category: 'Accounting',
     difficulty: 'Beginner',
-    sheets: 2,
-    formulas: ['DATEDIF', 'IFS', 'SUMIFS'],
+    sheets: 3,
+    formulas: ['SUMIFS', 'COUNTIFS', 'TODAY'],
     file: '/downloads/invoice-register.xlsx',
   },
   {
     slug: 'kpi-dashboard',
     title: 'KPI dashboard',
-    summary: 'Charts driven by a single data tab',
+    summary: 'Summary tables driven by a single data tab',
     description:
-      'A one-page dashboard where every chart reads from one clean data sheet. Change the data, the whole dashboard updates. Built to be handed to someone else without breaking.',
+      'A one-page dashboard where every figure reads from one clean data sheet: headline totals, revenue by region and channel, and a month-by-month table for the year you pick. Change the data and the whole dashboard updates. Built to be handed to someone else without breaking, and ready for charts on top of the summary tables.',
     category: 'Reporting',
     difficulty: 'Advanced',
-    sheets: 4,
-    formulas: ['SUMIFS', 'FILTER', 'UNIQUE'],
+    sheets: 3,
+    formulas: ['SUMIFS', 'COUNTIFS', 'DATE'],
     file: '/downloads/kpi-dashboard.xlsx',
   },
   {
@@ -177,11 +177,11 @@ export const TEMPLATES: Template[] = [
     title: 'Timesheet and overtime',
     summary: 'Hours, overtime rules and cost by project',
     description:
-      'Weekly timesheet that applies overtime rules automatically, splits hours by project code, and totals cost using a rate table.',
+      'Weekly timesheet that handles night shifts past midnight, applies overtime either weekly over 40 hours or daily over a set number of hours, splits hours by project code and costs standard and overtime hours at your hourly rate.',
     category: 'HR',
     difficulty: 'Intermediate',
     sheets: 3,
-    formulas: ['SUMIFS', 'IF', 'NETWORKDAYS'],
+    formulas: ['SUMIFS', 'MOD', 'IF'],
     file: '/downloads/timesheet.xlsx',
   },
   {
@@ -189,11 +189,11 @@ export const TEMPLATES: Template[] = [
     title: 'Loan amortization',
     summary: 'Full repayment schedule with extra payments',
     description:
-      'Generate a complete repayment schedule from principal, rate and term. Add extra payments at any point and see the effect on interest paid and payoff date.',
+      'Generate a complete repayment schedule from principal, rate and term. Add a fixed extra payment each month and see the effect on interest paid and the payoff date.',
     category: 'Finance',
     difficulty: 'Intermediate',
     sheets: 2,
-    formulas: ['PMT', 'IPMT', 'EOMONTH'],
+    formulas: ['PMT', 'EDATE', 'ROUND'],
     file: '/downloads/loan-amortization.xlsx',
   },
 ];
