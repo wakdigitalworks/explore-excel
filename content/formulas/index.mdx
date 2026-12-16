@@ -48,7 +48,7 @@ mistakes:
     body: INDEX counts from the first row of the range you gave it. In =INDEX(C2:C7,3) the 3 means the third row of C2:C7, which is C4 — not row 3 of the worksheet. Getting this wrong returns a real value from the wrong row, so nothing errors.
   - level: error
     title: Row number larger than the range
-    body: =INDEX(C2:C7,9) returns #REF! because the range only has six rows. This usually happens when MATCH found a position in a longer range than the one INDEX is reading from.
+    body: '=INDEX(C2:C7,9) returns #REF! because the range only has six rows. This usually happens when MATCH found a position in a longer range than the one INDEX is reading from.'
   - level: warning
     title: The two ranges must line up
     body: With INDEX and MATCH, the range MATCH searches and the range INDEX returns from must start on the same row and be the same length. A2:A7 with C2:C50 returns the wrong row without any error.
@@ -59,13 +59,13 @@ faq:
   - q: Why use INDEX and MATCH instead of VLOOKUP?
     a: Three reasons. It can look left as well as right, it does not break when a column is inserted, and it works in every version of Excel. The cost is that the formula is longer and takes a moment to read.
   - q: Is INDEX/MATCH still worth learning now XLOOKUP exists?
-    a: Yes, for compatibility. XLOOKUP returns #NAME? in Excel 2019 and earlier. If your file goes to clients, auditors or anyone outside your organization, INDEX/MATCH is the version that will still work.
+    a: 'Yes, for compatibility. XLOOKUP returns #NAME? in Excel 2019 and earlier. If your file goes to clients, auditors or anyone outside your organization, INDEX/MATCH is the version that will still work.'
   - q: How does INDEX return a whole row or column?
     a: Pass 0 as the row or column number. =INDEX(A2:D7,0,2) returns the entire second column as an array. This is more useful inside other functions than on its own.
   - q: Can INDEX return a range rather than a value?
     a: Yes, which is how dynamic ranges are built. =SUM(A2:INDEX(A2:A100,10)) sums the first ten rows. It is a specialist use but a genuinely powerful one.
-  - q: Why does my INDEX/MATCH return #N/A?
-    a: The #N/A comes from MATCH, not INDEX — the lookup value was not found. Test the MATCH on its own first. If it returns a position, the problem is elsewhere.
+  - q: 'Why does my INDEX/MATCH return #N/A?'
+    a: 'The #N/A comes from MATCH, not INDEX — the lookup value was not found. Test the MATCH on its own first. If it returns a position, the problem is elsewhere.'
 ---
 
 ## Examples

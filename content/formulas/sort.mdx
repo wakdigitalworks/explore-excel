@@ -48,10 +48,10 @@ demo:
 mistakes:
   - level: error
     title: Not available before Excel 2021
-    body: SORT returns #NAME? in Excel 2019 and earlier. There is no formula equivalent that behaves the same way — the Sort button is the fallback, with the difference that it changes the data rather than producing a live copy.
+    body: 'SORT returns #NAME? in Excel 2019 and earlier. There is no formula equivalent that behaves the same way — the Sort button is the fallback, with the difference that it changes the data rather than producing a live copy.'
   - level: error
     title: The spill range is blocked
-    body: SORT needs empty cells for its output. Anything in the way gives #SPILL!. Because the result is the same size as the source, this usually means clearing a block rather than a single cell.
+    body: 'SORT needs empty cells for its output. Anything in the way gives #SPILL!. Because the result is the same size as the source, this usually means clearing a block rather than a single cell.'
   - level: warning
     title: sort_index counts from the array, not the sheet
     body: Sorting C2:F7 by column 2 sorts by column D, not column B. The index is relative to the range you passed in, which is the same trap INDEX sets.

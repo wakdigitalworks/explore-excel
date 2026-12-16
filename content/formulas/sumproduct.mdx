@@ -16,7 +16,7 @@ arguments:
     description: The first range. With only one argument, SUMPRODUCT behaves like SUM.
   - name: array2
     required: false
-    description: Further ranges, multiplied element by element. All must be the same size or you get #VALUE!.
+    description: 'Further ranges, multiplied element by element. All must be the same size or you get #VALUE!.'
 demo:
   file: Order lines.xlsx
   columns: [A, B, C, D]
@@ -42,7 +42,7 @@ demo:
 mistakes:
   - level: error
     title: Ranges of different sizes
-    body: Every array must have identical dimensions. B2:B7 with C2:C8 returns #VALUE!. Unlike SUMIFS, there is no forgiving behavior at all — the arrays are multiplied position by position.
+    body: 'Every array must have identical dimensions. B2:B7 with C2:C8 returns #VALUE!. Unlike SUMIFS, there is no forgiving behavior at all — the arrays are multiplied position by position.'
   - level: warning
     title: Text in the range becomes zero
     body: SUMPRODUCT treats text as zero rather than erroring. A column with "n/a" typed into it quietly reduces the total. The result looks plausible, which is what makes it dangerous.

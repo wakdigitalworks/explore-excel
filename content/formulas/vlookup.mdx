@@ -57,11 +57,11 @@ mistakes:
     body: VLOOKUP can only search the leftmost column of the range you give it. To look left, you need INDEX and MATCH, or XLOOKUP. There is no argument that changes this.
   - level: warning
     title: Numbers stored as text
-    body: A SKU typed as 114 and one stored as text "114" are different values and will not match, giving #N/A on data that looks correct. Test a cell with =ISNUMBER(A2). If it returns FALSE on something that should be a number, that is your problem.
+    body: 'A SKU typed as 114 and one stored as text "114" are different values and will not match, giving #N/A on data that looks correct. Test a cell with =ISNUMBER(A2). If it returns FALSE on something that should be a number, that is your problem.'
 faq:
   - q: Should I still use VLOOKUP?
-    a: If your file might be opened in Excel 2019 or earlier, yes — XLOOKUP does not exist there and returns #NAME?. For files staying on Excel 365 or 2021, XLOOKUP is better in every respect. INDEX/MATCH is the compatible alternative that avoids VLOOKUP's weaknesses.
-  - q: Why does VLOOKUP return #N/A?
+    a: 'If your file might be opened in Excel 2019 or earlier, yes — XLOOKUP does not exist there and returns #NAME?. For files staying on Excel 365 or 2021, XLOOKUP is better in every respect. INDEX/MATCH is the compatible alternative that avoids VLOOKUP''s weaknesses.'
+  - q: 'Why does VLOOKUP return #N/A?'
     a: Nothing matched. The usual causes are a trailing space, numbers stored as text, a spelling difference, or a lookup value that is not in the first column of the range. Wrap it in IFERROR only after you have checked which of these it is.
   - q: How do I make VLOOKUP look to the left?
     a: You cannot. Use =INDEX(return_range, MATCH(lookup_value, lookup_range, 0)) instead, which works in any direction and in every version of Excel.

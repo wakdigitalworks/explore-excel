@@ -42,7 +42,7 @@ demo:
 mistakes:
   - level: error
     title: Hiding errors you needed to see
-    body: IFERROR catches every error type, including #REF! from a deleted column and #NAME? from a typo. A genuinely broken formula returns your friendly message and looks fine. This is the single biggest risk with the function and the reason to use it late rather than early.
+    body: 'IFERROR catches every error type, including #REF! from a deleted column and #NAME? from a typo. A genuinely broken formula returns your friendly message and looks fine. This is the single biggest risk with the function and the reason to use it late rather than early.'
   - level: warning
     title: Wrapping before you have debugged
     body: Write the formula, get it working, then wrap it. Wrapping first means you never see the error that would have told you what was wrong, and you end up debugging blind.
@@ -54,13 +54,13 @@ mistakes:
     body: If a lookup fails on twenty rows, IFERROR turns twenty visible problems into twenty invisible ones. The report looks better and is less true. Fix the data, then tidy the display.
 faq:
   - q: What is the difference between IFERROR and IFNA?
-    a: IFNA catches only #N/A, the not-found error. IFERROR catches everything. IFNA is usually the better choice with lookups because it still lets genuine structural errors show.
+    a: 'IFNA catches only #N/A, the not-found error. IFERROR catches everything. IFNA is usually the better choice with lookups because it still lets genuine structural errors show.'
   - q: Does IFERROR slow down a large file?
     a: Slightly, because the inner formula is calculated first and only replaced afterwards. On tens of thousands of rows it is noticeable. It is not a reason to avoid it, just a reason not to nest it deeply.
   - q: Can I use IFERROR with any formula?
     a: Yes, anything that might error. Lookups and divisions are the common cases, but it works with dates, text functions and array formulas equally.
   - q: What errors does it catch?
-    a: All of them — #N/A, #VALUE!, #REF!, #DIV/0!, #NUM!, #NAME? and #NULL!. That completeness is exactly why it can hide problems.
+    a: 'All of them — #N/A, #VALUE!, #REF!, #DIV/0!, #NUM!, #NAME? and #NULL!. That completeness is exactly why it can hide problems.'
   - q: Should I use IFERROR in a financial model?
     a: Sparingly, and never on the calculation spine. A model that silently returns zero instead of erroring will produce a confident wrong answer, which is worse than a visible failure. Errors in a model are information.
 ---

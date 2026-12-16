@@ -48,7 +48,7 @@ mistakes:
     body: Omit match_type and it defaults to 1, an approximate match that assumes sorted data. On unsorted data the result is arbitrary and no error appears. Write 0 unless you specifically want banding.
   - level: error
     title: Searching a two-dimensional range
-    body: MATCH takes a single row or column. Give it A2:D7 and you get #N/A or a meaningless number. Search one column, then use INDEX to reach across.
+    body: 'MATCH takes a single row or column. Give it A2:D7 and you get #N/A or a meaningless number. Search one column, then use INDEX to reach across.'
   - level: warning
     title: The position is relative to the range
     body: MATCH returns the position within the range you gave it, not the worksheet row. Searching A2:A7 for the first item returns 1, not 2. Mixing this up shifts every INDEX result by one row.
@@ -64,7 +64,7 @@ faq:
     a: Yes, with wildcards and match_type 0. "SKU-1*" matches the first SKU beginning with SKU-1. Wildcards only work on text.
   - q: How do I find the last occurrence rather than the first?
     a: There is no direct option. XLOOKUP has a search_mode of -1 that searches backwards. In older Excel it takes an array formula, which is a good sign the data should be restructured instead.
-  - q: Why does MATCH return #N/A on a value I can see?
+  - q: 'Why does MATCH return #N/A on a value I can see?'
     a: The values are not identical. A trailing space, a number stored as text, or a non-breaking space from a web page all look the same on screen. Test with =ISNUMBER() or compare lengths with =LEN().
 ---
 

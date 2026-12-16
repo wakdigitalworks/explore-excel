@@ -3,6 +3,7 @@ import Link from 'next/link';
 import InteractiveGrid from '@/components/InteractiveGrid';
 import { JsonLd } from '@/lib/json-ld';
 import { getAllFormulas } from '@/lib/content';
+import { TEMPLATES } from '@/lib/templates';
 import { organizationSchema, websiteSchema } from '@/lib/schema';
 import type { Sheet } from '@/lib/formula-engine';
 
@@ -49,8 +50,21 @@ const FEATURES = [
   },
 ];
 
+/**
+ * The "Most searched" row shows the functions people look up most, in that
+ * order, rather than every page A to Z. Slugs without a page yet are skipped,
+ * so the list stays honest as pages are added or renamed.
+ */
+const MOST_SEARCHED = [
+  'xlookup', 'vlookup', 'if', 'sumifs', 'countifs', 'index',
+  'match', 'iferror', 'filter', 'unique', 'sumproduct', 'textjoin',
+];
+
 export default function HomePage() {
   const formulas = getAllFormulas();
+  const popular = MOST_SEARCHED.map((slug) => formulas.find((f) => f.slug === slug)).filter(
+    (f): f is (typeof formulas)[number] => Boolean(f)
+  );
 
   return (
     <>
@@ -83,7 +97,7 @@ export default function HomePage() {
                 <b>{formulas.length > 0 ? `${formulas.length}` : '150+'}</b> formulas
               </span>
               <span>
-                <b>30</b> free templates
+                <b>{TEMPLATES.length}</b> free templates
               </span>
               <span>
                 <b>Always</b> free to use
@@ -133,12 +147,17 @@ export default function HomePage() {
               <h2>Start with the formulas people actually use</h2>
             </div>
             <div className="fgrid">
-              {formulas.map((f) => (
+              {popular.map((f) => (
                 <Link className="fchip" href={`/formulas/${f.slug}/`} key={f.slug}>
                   <div className="fn">{f.name}</div>
                   <div className="fd">{f.summary}</div>
                 </Link>
               ))}
+            </div>
+            <div className="fgrid-foot">
+              <Link className="btn btn-s" href="/formulas/">
+                Browse all {formulas.length} formulas
+              </Link>
             </div>
           </div>
         </section>

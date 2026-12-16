@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 
 export interface SearchItem {
@@ -32,8 +32,19 @@ function fuzzyScore(needle: string, haystack: string): number {
   return score;
 }
 
+const noop = () => () => {};
+/** ⌘K on a Mac, Ctrl K everywhere else. The server renders ⌘K. */
+function useShortcutLabel() {
+  return useSyncExternalStore(
+    noop,
+    () => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'),
+    () => '⌘K'
+  );
+}
+
 export default function CommandPalette({ items }: { items: SearchItem[] }) {
   const router = useRouter();
+  const shortcut = useShortcutLabel();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -139,8 +150,12 @@ export default function CommandPalette({ items }: { items: SearchItem[] }) {
         onClick={() => setOpen(true)}
         aria-label="Search formulas and pages"
       >
-        <span>Search formulas</span>
-        <span className="kbd">⌘K</span>
+        <svg className="search-ic" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M12.8 12.8L17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+        <span className="search-txt">Search formulas</span>
+        <span className="kbd">{shortcut}</span>
       </button>
 
       {open && (
