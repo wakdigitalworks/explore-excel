@@ -733,15 +733,15 @@ async function projectTracker() {
   const DAYS = 42;
   const TL = 9; // timeline starts at column I
   setup(ws, {
-    widths: [5, 36, 16, 14, 8, 14, 10, 13].concat(Array(DAYS).fill(3)),
+    widths: [8, 36, 16, 14, 8, 14, 10, 13].concat(Array(DAYS).fill(3)),
     freeze: [8, 6],
     landscape: true,
   });
 
-  titleBlock(ws, 1, 'Project tracker', 'Dates drive the chart. Nothing is drawn by hand.', 8);
+  titleBlock(ws, 1, 'Project tracker', 'Dates drive the chart. Nothing is drawn by hand.', 8 + DAYS);
 
   // The control cell sits in a wide column so the date is never truncated.
-  caption(ws, 3, 1, 'Chart starts');
+  caption(ws, 3, 1, 'Start');
   const startCell = inputCell(ws, 3, 2, 46027, DATE);
   startCell.alignment = { horizontal: 'left' };
 
@@ -927,7 +927,7 @@ async function attendance() {
     landscape: true,
   });
 
-  titleBlock(ws, 1, 'Attendance and leave', 'Set the month, then fill the grid from the dropdowns', 10);
+  titleBlock(ws, 1, 'Attendance and leave', 'Set the month, then fill the grid from the dropdowns', 2 + DAYS + codes.length);
 
   // Control cell in column B, which is wide enough for "January 2026".
   caption(ws, 3, 1, 'Month');
@@ -1568,6 +1568,7 @@ async function debtPayoff() {
 
   headerRow(ws, D.head, ['Debt', 'Balance', 'Rate', 'Minimum payment',
                          'Snowball order', 'Avalanche order']);
+  ws.getRow(D.head).height = 30; // room for the two-line header
   DEBTS.forEach(([name, bal, apr, min], i) => {
     const r = D.first + i;
     ws.getCell(r, 1).value = name;
@@ -1632,7 +1633,8 @@ async function debtPayoff() {
   chk.font = { name: HEAD_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
   chk.fill = fill(MINT);
   chk.border = box;
-  chk.alignment = { horizontal: 'center' };
+  chk.alignment = { horizontal: 'left', indent: 1 };
+  ws.mergeCells(D.check, 2, D.check, 6);
 
   // ---------------- Schedules ----------------
   methodSheet(wb, 'Snowball', 'E', GREEN);
@@ -1690,7 +1692,7 @@ async function debtPayoff() {
 // ---------------------------------------------------------------
 
 const PO_SETTINGS = [
-  ['Business name', 'Your Business Ltd'],
+  ['Business name', 'Your Business LLC'],
   ['Address line 1', '12 Example Street'],
   ['Address line 2', 'Columbus'],
   ['State and ZIP', 'OH 43004'],
