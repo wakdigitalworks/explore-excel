@@ -6,6 +6,14 @@ import { CATEGORIES } from '@/lib/categories';
 import { SITE } from '@/lib/schema';
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  // Pages without their own date (the home page, hubs, categories, templates)
+  // take the newest date in the content, so lastModified only moves when
+  // something was actually published or edited, not on every build.
+  const dated = [...getAllFormulas(), ...getGuides(), ...getPosts()]
+    .map((x) => new Date(x.updated).getTime())
+    .filter((t) => !Number.isNaN(t));
+  const latest = new Date(Math.max(...dated));
+
   const formulas = getAllFormulas().map((f) => ({
     url: `${SITE.url}/formulas/${f.slug}/`,
     lastModified: new Date(f.updated),
@@ -17,7 +25,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // broader term and is the better entry point into the library.
   const categories = CATEGORIES.map((c) => ({
     url: `${SITE.url}/formulas/category/${c.slug}/`,
-    lastModified: new Date(),
+    lastModified: latest,
     changeFrequency: 'weekly' as const,
     priority: 0.85,
   }));
@@ -35,7 +43,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/terms/', priority: 0.2, freq: 'yearly' as const },
   ].map((p) => ({
     url: `${SITE.url}${p.path}`,
-    lastModified: new Date(),
+    lastModified: latest,
     changeFrequency: p.freq,
     priority: p.priority,
   }));
@@ -56,7 +64,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const templates = TEMPLATES.map((t) => ({
     url: `${SITE.url}/templates/${t.slug}/`,
-    lastModified: new Date(),
+    lastModified: latest,
     changeFrequency: 'monthly' as const,
     priority: 0.8,
   }));

@@ -4,7 +4,7 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: 'About',
   description:
-    'Explore Excel is built by Waseem, an ACCA-qualified internal auditor. Interactive formula reference, free templates, no filler.',
+    'Explore Excel is built by Waseem Ahmad Khan, an ACCA-qualified internal auditor. Interactive formula reference, free templates, no filler.',
   alternates: { canonical: '/about/' },
 };
 
@@ -20,7 +20,7 @@ export default function AboutPage() {
       </p>
 
       <p>
-        I am Waseem, an ACCA-qualified internal auditor. I spend my working life in
+        I am Waseem Ahmad Khan, an ACCA-qualified internal auditor. I spend my working life in
         spreadsheets — reconciliations, stock counts, variance analysis, the kind of work
         where a formula returning the wrong number quietly is worse than one that errors
         loudly.
@@ -52,8 +52,8 @@ export default function AboutPage() {
 
       <p>
         The formula library and the templates are free, permanently. Not free-until-we-have-
-        enough-users. The site is paid for by advertising and by premium template packs for
-        people who want more depth. The reference layer stays open.
+        enough-users. Advertising may help pay for the site later. If it does, it will sit
+        beside the content rather than in front of it, and the reference layer stays open.
       </p>
 
       <h2>Where it is going</h2>
@@ -61,7 +61,7 @@ export default function AboutPage() {
       <p>
         Right now: the formula library, free templates, and an AI assistant that writes
         formulas from a plain-English description. Later: dashboards, Power Query guides,
-        financial modelling. Deliberately not: a forum, a course platform, or a marketplace,
+        financial modeling. Deliberately not: a forum, a course platform, or a marketplace,
         until there are enough people here to justify them.
       </p>
 

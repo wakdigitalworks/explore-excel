@@ -22,7 +22,7 @@ export default function TermsPage() {
       <p>
         Using this site means accepting these terms. If you do not accept them, please do not
         use the site. They form the agreement between you and Explore Excel, operated by
-        Waseem as a sole operator.
+        Waseem Ahmad Khan as a sole operator.
       </p>
 
       <h2 id="eligibility">Who may use the site</h2>

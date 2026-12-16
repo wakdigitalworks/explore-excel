@@ -68,7 +68,7 @@ export const CATEGORIES: FormulaCategory[] = [
     slug: 'math',
     category: 'Math',
     h1: 'Excel math and statistical functions',
-    title: 'Excel Math Functions — SUMIF, SUMIFS, COUNTIF, ROUND and SUMPRODUCT',
+    title: 'Excel Math Functions — SUMIFS, COUNTIF, ROUND, SUMPRODUCT',
     description:
       'Every Excel math and statistical function with a live, editable example. Conditional totals with SUMIFS, counting with COUNTIF, and why ROUND is not a formatting choice.',
     intro: [
@@ -104,7 +104,7 @@ export const CATEGORIES: FormulaCategory[] = [
     slug: 'date',
     category: 'Date',
     h1: 'Excel date functions',
-    title: 'Excel Date Functions — EOMONTH, DATEDIF, NETWORKDAYS and WEEKDAY',
+    title: 'Excel Date Functions — EOMONTH, DATEDIF and NETWORKDAYS',
     description:
       'Every Excel date function with a live, editable example. Month ends, working days, ages and durations — and why Excel stores every date as a number.',
     intro: [

@@ -1,3 +1,4 @@
+import { metaDescription, pageTitle } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -20,12 +21,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const t = getTemplate(slug);
   if (!t) return {};
   return {
-    title: `${t.title} — free Excel template`,
-    description: t.description,
+    title: pageTitle(`${t.title} — free Excel template`),
+    description: metaDescription(t.description),
     alternates: { canonical: `/templates/${t.slug}/` },
     openGraph: {
       title: t.title,
-      description: t.description,
+      description: metaDescription(t.description),
       type: 'article',
       images: ['/og-image.png'],
       locale: 'en_US',

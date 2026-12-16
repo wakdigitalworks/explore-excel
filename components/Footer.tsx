@@ -6,18 +6,18 @@ const COLUMNS = [
     heading: 'Learn',
     links: [
       { label: 'Formula library', href: '/formulas/' },
-      { label: 'Function A–Z', href: '/formulas/' },
       { label: 'Guides', href: '/learn/' },
       { label: 'Blog', href: '/blog/' },
+      { label: 'AI formula assistant', href: '/ai/formula-assistant/' },
     ],
   },
   {
     heading: 'Resources',
     links: [
       { label: 'Free templates', href: '/templates/' },
-      { label: 'Practice files', href: '/templates/' },
-      { label: 'Dashboards', href: '/templates/' },
-      { label: 'YouTube channel', href: '/' },
+      { label: 'KPI dashboard', href: '/templates/kpi-dashboard/' },
+      { label: 'Bank reconciliation', href: '/templates/bank-reconciliation/' },
+      { label: 'Loan amortization', href: '/templates/loan-amortization/' },
     ],
   },
   {

@@ -3,7 +3,7 @@ export const SITE = {
   url: 'https://exploreexcel.com',
   tagline: 'Explore. Learn. Automate.',
   author: {
-    name: 'Waseem',
+    name: 'Waseem Ahmad Khan',
     credential: 'ACCA',
     url: 'https://exploreexcel.com/about',
   },

@@ -4,8 +4,9 @@ import { Fragment, type ReactNode } from 'react';
  * Renderer for long-form articles.
  *
  * Deliberately small: it covers the block types the content actually uses —
- * headings, paragraphs, lists, tables, fenced code and blockquotes — and
- * nothing else. A full MDX pipeline adds several dependencies and a compile
+ * headings, paragraphs, lists, tables, fenced code, blockquotes, and the
+ * <Formula> and <Callout> tags shared with the formula pages — and nothing
+ * else. A full MDX pipeline adds several dependencies and a compile
  * step for features nothing here needs. The content files are valid MDX, so
  * swapping this out later costs nothing.
  */
@@ -16,6 +17,8 @@ type Block =
   | { kind: 'ul' | 'ol'; items: string[] }
   | { kind: 'code'; text: string }
   | { kind: 'quote'; text: string }
+  | { kind: 'formula'; text: string }
+  | { kind: 'callout'; level: string; title: string; text: string }
   | { kind: 'table'; head: string[]; rows: string[][] }
   | { kind: 'hr' };
 
@@ -71,6 +74,27 @@ export function parseArticle(source: string): Block[] {
       }
       i++;
       blocks.push({ kind: 'code', text: body.join('\n') });
+      continue;
+    }
+
+    const formulaMatch = line.match(/^<Formula>(.*)<\/Formula>$/);
+    if (formulaMatch) {
+      blocks.push({ kind: 'formula', text: formulaMatch[1] });
+      i++;
+      continue;
+    }
+
+    if (line.startsWith('<Callout')) {
+      const level = line.match(/type="([^"]+)"/)?.[1] ?? 'tip';
+      const title = line.match(/title="([^"]+)"/)?.[1] ?? '';
+      const body: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith('</Callout>')) {
+        body.push(lines[i].trim());
+        i++;
+      }
+      i++; // skip the closing tag
+      blocks.push({ kind: 'callout', level, title, text: body.filter(Boolean).join(' ') });
       continue;
     }
 
@@ -139,7 +163,7 @@ export function parseArticle(source: string): Block[] {
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^(#|```|\||>|[-*] |\d+\. |---+$)/.test(lines[i].trim())
+      !/^(#|```|\||>|<Formula>|<Callout|[-*] |\d+\. |---+$)/.test(lines[i].trim())
     ) {
       para.push(lines[i].trim());
       i++;
@@ -170,6 +194,19 @@ export default function ArticleBody({ source }: { source: string }) {
               <pre className="syn" key={i}>
                 {b.text}
               </pre>
+            );
+          case 'formula':
+            return (
+              <div className="syn sm" key={i}>
+                {b.text}
+              </div>
+            );
+          case 'callout':
+            return (
+              <div className={`cal cal-${b.level}`} key={i}>
+                {b.title && <b>{b.title}</b>}
+                {inline(b.text)}
+              </div>
             );
           case 'quote':
             return (

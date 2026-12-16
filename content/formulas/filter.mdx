@@ -4,8 +4,8 @@ name: FILTER
 category: Dynamic array
 summary: Return rows that meet a condition
 description: FILTER returns every row matching a condition, spilling the results into the cells below. It replaces the advanced filter, most helper columns, and a great deal of copying and pasting.
-versions: [Excel 365, Excel 2021]
-updated: 2026-07-23
+versions: [Excel 365, Excel 2021 and later, Excel for the web]
+updated: 2026-12-16
 readingTime: 6
 practiceFile: /downloads/kpi-dashboard.xlsx
 related: [UNIQUE, SORT, COUNTIFS, IFERROR]
@@ -87,7 +87,7 @@ The condition is not a criteria string like SUMIFS wants. It is an ordinary comp
 Multiplication is AND, because TRUE times TRUE is 1 and anything times FALSE is 0. Addition is OR. Note that each condition needs its own brackets — leave them out and the arithmetic binds in the wrong order.
 
 <Callout type="tip" title="AND and OR in dynamic arrays">
-Multiply for AND, add for OR. `(B2:B7="North")+(B2:B7="South")` returns rows from either region. It looks strange the first time — you are doing arithmetic on logic — but it is the standard idiom and worth recognising.
+Multiply for AND, add for OR. `(B2:B7="North")+(B2:B7="South")` returns rows from either region. It looks strange the first time — you are doing arithmetic on logic — but it is the standard idiom and worth recognizing.
 </Callout>
 
 ### 3. Handling an empty result

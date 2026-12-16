@@ -21,7 +21,7 @@ arguments:
     required: false
     description: Further pairs, tested in order. Up to 127 of them.
 demo:
-  file: Receivables ageing.xlsx
+  file: Receivables aging.xlsx
   columns: [A, B, C, D]
   headers: [Invoice, Customer, Days overdue, Amount]
   editable: [2, 3]
@@ -34,7 +34,7 @@ demo:
     - ['INV-205', 'Eastvale', 118, 6220]
     - ['INV-206', 'Fairholm', 9, 3140]
   presets:
-    - label: Ageing bucket
+    - label: Aging bucket
       formula: '=IFS(C2=0, "Current", C2<=30, "1-30 days", C2<=60, "31-60 days", C2<=90, "61-90 days", TRUE, "90+ days")'
     - label: A row further down
       formula: '=IFS(C5=0, "Current", C5<=30, "1-30 days", C5<=60, "31-60 days", C5<=90, "61-90 days", TRUE, "90+ days")'
@@ -70,7 +70,7 @@ faq:
 
 ## Examples
 
-### 1. Ageing buckets
+### 1. Aging buckets
 
 The classic use, and a genuine improvement on nested IF.
 
@@ -82,7 +82,7 @@ Read it top to bottom: is it zero? Under thirty? Under sixty? The first match wi
 
 <Formula>=IFS(C6>90, "Legal", C6>60, "Final notice", C6>30, "Reminder", TRUE, "None")</Formula>
 
-Here the conditions run from largest to smallest. Reverse them and everything over 30 days would be caught by the first test and labelled Reminder, including the 118-day invoice.
+Here the conditions run from largest to smallest. Reverse them and everything over 30 days would be caught by the first test and labeled Reminder, including the 118-day invoice.
 
 <Callout type="warning" title="Always end with TRUE">
 Without a final TRUE, any row that matches nothing returns #N/A. In a report that looks like a broken formula rather than an unhandled case. Make the catch-all explicit.

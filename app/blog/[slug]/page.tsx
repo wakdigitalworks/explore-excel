@@ -1,3 +1,4 @@
+import { metaDescription, pageTitle } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -20,12 +21,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const p = getPost(slug);
   if (!p) return {};
   return {
-    title: p.title,
-    description: p.description,
+    title: pageTitle(p.title),
+    description: metaDescription(p.description),
     alternates: { canonical: `/blog/${p.slug}/` },
     openGraph: {
       title: p.title,
-      description: p.description,
+      description: metaDescription(p.description),
       type: 'article',
       publishedTime: p.updated,
       // Replaces layout.tsx's openGraph entirely, so the image must repeat.
@@ -88,7 +89,7 @@ export default async function PostPage({ params }: Params) {
               })}
             </span>
             <span aria-hidden="true">·</span>
-            <span>By Waseem, ACCA</span>
+            <span>By Waseem Ahmad Khan, ACCA</span>
             <span aria-hidden="true">·</span>
             <span>{post.readingTime} min read</span>
           </div>
