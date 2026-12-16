@@ -16,8 +16,9 @@ export default function AssistantPage() {
         Describe it. Get the formula.
       </h1>
       <p style={{ fontSize: 18, color: 'var(--ink-600)', marginBottom: 30 }}>
-        Say what you are trying to do in plain English. You get a working formula, a short
-        explanation, and the one thing most likely to break it.
+        Say what you are trying to do in plain English, paste a formula to have it explained, or
+        describe an error. You get a working formula, a short explanation, and the one thing most
+        likely to break it.
       </p>
       <AssistantForm />
     </div>

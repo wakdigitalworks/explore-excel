@@ -107,6 +107,8 @@ input { font-family: inherit; font-size: inherit; }
   transition: 0.16s; z-index: 200;
 }
 .ni:hover .dd, .ni:focus-within .dd { opacity: 1; visibility: visible; transform: translateY(0); }
+.ni.dd-off .dd { opacity: 0; visibility: hidden; transform: translateY(-5px); }
+.ni.dd-off .chev { transform: none; opacity: 0.55; }
 .dd-wide { width: 520px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 .dd-nar { width: 270px; }
 .dd a { display: block; padding: 9px 11px; border-radius: var(--r-sm); transition: 0.13s; margin: 0; }
@@ -132,8 +134,11 @@ input { font-family: inherit; font-size: inherit; }
   border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; color: var(--ink-900);
 }
 .menubtn svg { width: 19px; height: 19px; }
+/* Absolute, not fixed: .nav's backdrop-filter makes it the containing block
+   for fixed children, which squashed a fixed panel to zero height. */
 .mmenu {
-  position: fixed; left: 0; right: 0; top: 66px; bottom: 0; z-index: 150;
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 150;
+  height: calc(100vh - 66px); height: calc(100dvh - 66px);
   background: #fff; border-top: 1px solid var(--line); overflow-y: auto;
 }
 .mmenu-in { max-width: var(--shell); margin: 0 auto; padding: 10px 24px 40px; }

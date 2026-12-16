@@ -15,13 +15,12 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 const WINDOW_MS = 60 * 60 * 1000;
 
 /**
- * Five per hour, not twelve.
+ * Five per hour per visitor.
  *
- * Gemini's free tier allows 1,000 requests per day on Flash-Lite. Because this
- * counter lives in memory per edge instance rather than globally, the effective
- * limit across the fleet is higher than the number here — so it is set
- * conservatively. At five, one visitor cannot meaningfully dent the daily
- * quota; at twelve, a handful could exhaust it before lunch.
+ * Workers AI's free allowance (see MODEL below) covers roughly 150 answers a
+ * day across the whole site. Because this counter lives in memory per edge
+ * instance rather than globally, the effective limit is higher than the number
+ * here, so it is set conservatively: one visitor cannot use up the day.
  */
 const MAX_PER_WINDOW = 5;
 const hits = new Map<string, { count: number; resetAt: number }>();
@@ -44,19 +43,23 @@ function rateLimit(ip: string): { ok: boolean; remaining: number } {
 }
 
 /**
- * Flash-Lite rather than Flash: the free tier allows roughly 1,000 requests per
- * day against Flash's 250, and writing an Excel formula does not need Flash's
- * extra reasoning.
+ * Cloudflare Workers AI, through the Worker's AI binding (wrangler.toml).
  *
- * A warning about billing. Enabling billing on a Google Cloud project silently
- * removes that project's free tier entirely, and every call then bills from the
- * first token — including calls that would have fitted inside the free quota.
- * This is unlike most other Google Cloud services, which keep the free tier
- * after billing is switched on. Leave this project on the free tier unless you
- * have decided to pay, and check the model name against Google's current
- * pricing page before changing it, since the free line-up moves.
+ * It needs no API key and runs on the same Cloudflare account as the site.
+ * The free plan includes 10,000 neurons a day, reset at 00:00 UTC. One answer
+ * here is roughly 400 tokens in and 250 out, about 60 neurons on this model,
+ * so the free allowance covers around 150 answers a day. Past that, calls fail
+ * until the reset and the page says so; nothing is billed unless the account
+ * is moved to the Workers Paid plan.
+ *
+ * This replaced Google's gemini-2.5-flash-lite, whose calls were failing on the
+ * live site (every request returned "unavailable").
  */
-const MODEL = 'gemini-2.5-flash-lite';
+const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+
+interface AiBinding {
+  run(model: string, input: Record<string, unknown>): Promise<unknown>;
+}
 
 const SYSTEM_PROMPT = `You write Microsoft Excel formulas.
 
@@ -67,6 +70,8 @@ Rules:
 - "explanation" is two or three plain sentences. Assume a competent professional who does not know this particular function. No exclamation marks, no "simply", no "easy".
 - "caution" names one real failure mode for this formula (mismatched range sizes, numbers stored as text, version compatibility) or is null if there is nothing worth flagging.
 - Prefer modern functions (XLOOKUP, FILTER, TEXTJOIN) but note when they need Excel 365 or 2021.
+- If the user pastes a formula and asks what it does, put that formula in "formula" and explain it step by step in "explanation".
+- If the user describes an error (#N/A, #VALUE!, #REF! and so on), put a corrected formula in "formula" and say what caused the error in "explanation".
 - If the request is not about Excel, set formula to null and say so in explanation.`;
 
 interface AssistantResponse {
@@ -107,16 +112,15 @@ export async function POST(request: Request) {
     );
   }
 
-  // Bindings and secrets live on the Workers env object, never on
-  // process.env — see the matching comment in app/api/subscribe/route.ts.
-  let apiKey: string | undefined;
+  // Bindings live on the Workers env object, never on process.env; see the
+  // matching comment in app/api/subscribe/route.ts.
+  let ai: AiBinding | undefined;
   try {
-    apiKey = (getCloudflareContext().env as unknown as { GEMINI_API_KEY?: string })
-      .GEMINI_API_KEY;
+    ai = (getCloudflareContext().env as unknown as { AI?: AiBinding }).AI;
   } catch {
-    apiKey = process.env.GEMINI_API_KEY;
+    ai = undefined;
   }
-  if (!apiKey) {
+  if (!ai) {
     return NextResponse.json(
       { error: 'The assistant is not configured yet.' },
       { status: 503 }
@@ -124,41 +128,29 @@ export async function POST(request: Request) {
   }
 
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 700,
-            responseMimeType: 'application/json',
-          },
-        }),
-      }
-    );
-
-    if (!res.ok) {
+    let result: unknown;
+    try {
+      result = await ai.run(MODEL, {
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: prompt },
+        ],
+        temperature: 0.2,
+        max_tokens: 700,
+      });
+    } catch (err) {
+      // The daily free allowance is the likeliest cause; log for the dashboard.
+      console.error('assistant: Workers AI call failed', err);
       return NextResponse.json(
-        { error: 'The assistant is unavailable right now.' },
-        { status: 502 }
+        { error: 'The assistant is busy or has used today\'s free allowance. Try again later.' },
+        { status: 503 }
       );
     }
 
-    const data = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-
-    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-    const cleaned = raw.replace(/```json|```/g, '').trim();
-
-    let parsed: AssistantResponse;
-    try {
-      parsed = JSON.parse(cleaned) as AssistantResponse;
-    } catch {
+    const raw = (result as { response?: unknown })?.response;
+    const text = typeof raw === 'string' ? raw : JSON.stringify(raw ?? '');
+    const parsed = parseAnswer(text);
+    if (!parsed) {
       return NextResponse.json(
         { error: 'Could not read the response. Try rephrasing.' },
         { status: 502 }
@@ -168,5 +160,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ ...parsed, remaining: limit.remaining });
   } catch {
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
+  }
+}
+
+/**
+ * The model is told to answer in bare JSON, but open models sometimes wrap it
+ * in a code fence or a sentence. Take the outermost {...} and check its shape.
+ */
+function parseAnswer(text: string): AssistantResponse | null {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start === -1 || end <= start) return null;
+  try {
+    const data = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+    if (typeof data.explanation !== 'string' || !data.explanation.trim()) return null;
+    const formula = typeof data.formula === 'string' && data.formula.trim() ? data.formula.trim() : null;
+    const caution = typeof data.caution === 'string' && data.caution.trim() ? data.caution.trim() : null;
+    return { formula, explanation: data.explanation.trim(), caution };
+  } catch {
+    return null;
   }
 }

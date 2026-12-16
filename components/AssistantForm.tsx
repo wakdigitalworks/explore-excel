@@ -13,6 +13,8 @@ const EXAMPLES = [
   'Count how many invoices are more than 30 days overdue',
   'Look up a price by product code and show a message if not found',
   'Get the last day of the month three months from today',
+  'Explain =INDEX(C2:C50, MATCH(F2, A2:A50, 0))',
+  'My VLOOKUP returns #N/A even though the code is in the list',
 ];
 
 export default function AssistantForm() {
