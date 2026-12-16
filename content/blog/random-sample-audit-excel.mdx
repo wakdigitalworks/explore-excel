@@ -1,0 +1,150 @@
+---
+slug: random-sample-audit-excel
+title: How to select a random audit sample in Excel
+category: Accounting
+summary: RAND picks a fresh sample every time the file recalculates, so nobody can reperform it. Here is a seeded selection that gives the same items every time, with key items and a record for the file.
+description: Select a random audit sample in Excel that a reviewer can reperform. Key items over a threshold, a seeded random number, ranking and a selection record.
+updated: 2027-01-14
+publish: 2027-01-14
+readingTime: 9
+template: audit-sample-selector
+related: [COUNTIF, INDEX, MATCH, IF]
+---
+
+Picking a random sample in Excel takes about thirty seconds. Picking one that will survive a file review takes a little more thought, because the reviewer is going to ask two questions: how did you choose these items, and if I did the same thing, would I get the same ones?
+
+The usual quick method fails the second question. This guide builds a selection that answers both, on a real population of vendor payments.
+
+## The example
+
+The population is every vendor payment from January to June 2026: 240 payments with a total of **$1,037,534.32**. The plan is:
+
+- Test every payment of $10,000 or more in full. These are the key items.
+- Pick 25 payments at random from everything below $10,000.
+
+Each payment is one row with a reference, a date, a description and an amount:
+
+| Reference | Date | Description | Amount |
+|---|---|---|---|
+| PV-30001 | 2026-01-01 | Payment to Quickstaff | $3,834.90 |
+| PV-30002 | 2026-01-01 | Payment to Westmoor Fabrication | $4,078.74 |
+| PV-30003 | 2026-01-02 | Payment to Brightline Logistics | $4,283.64 |
+
+## Step 1: Agree the population before you sample it
+
+A sample can only tell you about the population it was drawn from. If the payment listing is missing a week, no amount of careful selection will find a problem in that week.
+
+So before anything else, count the rows and total the amounts, and agree both to the ledger or the bank:
+
+<Formula>=COUNTA(A7:A2006)</Formula>
+
+<Formula>=SUM(D7:D2006)</Formula>
+
+In the example that gives 240 items and $1,037,534.32. Write down where the ledger figure came from. It is the first line of your selection record.
+
+## Step 2: Flag the key items
+
+Large items get tested in full rather than left to chance. Put the threshold in its own cell, here `Settings!$B$6`, and flag each row:
+
+<Formula>=IF(ABS(D7)>=Settings!$B$6, "Yes", "No")</Formula>
+
+The `ABS` matters. A refund or a reversed payment of $25,000 is just as worth looking at as a payment of $25,000, and without `ABS` a negative amount would never reach the threshold.
+
+In the example, 13 payments are $10,000 or more. Together they come to $330,824.63, which is 31.9% of the population's value. Thirteen items, a third of the money, and no sampling risk on any of it.
+
+## Step 3: Give every other item a random number
+
+This is where most spreadsheets go wrong.
+
+The obvious formula is `=RAND()`. Put it next to each row, sort by it, take the top 25. The problem is that `RAND` is volatile: it produces a new number every time anything in the workbook changes. Type a note in a cell and your sample is different. Open the file next week and it is different again. `RANDARRAY` in newer versions of Excel behaves the same way.
+
+The usual fix is to copy the random numbers and paste them back as values. That freezes the sample, but it also destroys the evidence of how it was made. A reviewer can see the numbers. They cannot produce them again.
+
+A better approach is a random number that is calculated from two things you can write down: the item's position and a seed.
+
+<Formula>=MOD(SIN(E7*12.9898+Settings!$B$7*78.233)*43758.5453, 1)</Formula>
+
+Here `E7` is the item number (1 for the first row, 2 for the second, and so on) and `Settings!$B$7` holds the seed, any whole number you choose. The formula scrambles those two numbers into a value between 0 and 1. It looks random and the values spread evenly, but it is not volatile. The same item number and the same seed give exactly the same value on any computer, in any year.
+
+Only items below the threshold need one, so in the full version the formula is wrapped to skip the key items:
+
+<Formula>=IF(F7<>"No", "", MOD(SIN(E7*12.9898+Settings!$B$7*78.233)*43758.5453, 1))</Formula>
+
+<Callout type="tip" title="Choose the seed before you look">
+Pick the seed and write it down before you see which items it selects. Trying seeds until the sample looks convenient defeats the purpose, and a reviewer who finds three seeds in your file history will ask about the other two.
+</Callout>
+
+Auditing standards do not prescribe a particular random number generator. What they need is a method where every item has a chance of selection and the choice is not influenced by the person doing the testing. A seeded formula meets both, and it adds the one thing `RAND` cannot: anyone can reperform it.
+
+## Step 4: Rank the random numbers
+
+Sorting the population would break the link between rows and item numbers, so rank instead. With the random numbers in column H:
+
+<Formula>=IF(H7="", "", COUNTIF($H$7:$H$2006, "<"&H7)+1)</Formula>
+
+[COUNTIF](/formulas/countif/) counts how many random numbers are smaller than this one. The smallest gets rank 1, the next rank 2, and so on. Any item ranked within the sample size is selected:
+
+<Formula>=IF(F7="Yes", "Key item", IF(I7<=Settings!$B$5, "Random", ""))</Formula>
+
+With a sample size of 25, the 25 items with the lowest random numbers are your sample. Change the sample size to 30 and the original 25 stay selected, with five more added. That is a useful property when a reviewer asks you to extend a sample.
+
+## Step 5: Pull the sample onto its own sheet
+
+Testing is easier on a short list than on a filtered population. On a separate sheet, number the rows 1 to 25 and use [INDEX](/formulas/index/) and [MATCH](/formulas/match/) to fetch the item with each rank:
+
+<Formula>=INDEX(Population!$A$7:$A$2006, MATCH(1, Population!$I$7:$I$2006, 0))</Formula>
+
+Replace the `1` with a reference to the row number and copy it across for the date, description and amount. With seed 2027, the first five items are:
+
+| No. | Reference | Date | Description | Amount |
+|---|---|---|---|---|
+| 1 | PV-30005 | 2026-01-04 | Payment to Harbor Mutual | $3,519.23 |
+| 2 | PV-30123 | 2026-04-02 | Payment to Northaero Supplies | $673.58 |
+| 3 | PV-30088 | 2026-03-07 | Payment to Cedar Office Supply | $550.73 |
+| 4 | PV-30206 | 2026-06-03 | Payment to Telnet | $4,447.84 |
+| 5 | PV-30174 | 2026-05-10 | Payment to Metro Power & Light | $1,151.86 |
+
+The sample runs from January to June and from about $550 to about $4,450. That spread is a quick sense check. A random sample that lands entirely in one month or one vendor is possible, but it is worth a second look at the formula before you start testing.
+
+## Step 6: Record the coverage
+
+The summary shows what the testing covers:
+
+| | Items | Amount | % of value |
+|---|---|---|---|
+| Key items, tested in full | 13 | $330,824.63 | 31.9% |
+| Random sample | 25 | $73,365.91 | 7.1% |
+| Not selected | 202 | $633,343.78 | 61.0% |
+| **Population** | **240** | **$1,037,534.32** | **100%** |
+
+Thirty-eight items cover 39.0% of the value. The key items carry most of that, which is exactly why they were separated out.
+
+Add a check that the pieces add back to the population. If key items, sample and not selected do not total 240 and $1,037,534.32, a row has been missed or counted twice.
+
+## How big should the sample be?
+
+This guide takes 25 as given. In practice the size depends on how much assurance the test needs to give, how much misstatement you could tolerate, and how many errors you expect to find. Firms set this out in their methodology, often as a table. Use yours rather than a number from a website, this one included.
+
+What the spreadsheet does make easy is the follow-up. If the first 25 turn up more exceptions than expected, increase the sample size and the extra items appear without disturbing the ones already tested.
+
+## The selection record
+
+Everything a reviewer needs to reperform the sample fits in five lines:
+
+1. The population: what it is, where it came from, its count and total, and the ledger figure it agrees to
+2. The key item threshold
+3. The sample size
+4. The seed
+5. The method: a seeded random number per item, ranked, with the lowest ranks selected
+
+Hand someone those five lines and the payment listing, and they will select the same 38 items you did. That is the standard to aim for.
+
+## Recording the results
+
+Next to each selected item, note what you tested, what you found and whether it is an exception. Keep key items and random items apart in the results. An error in a key item is an actual error in an item you looked at in full. An error in the random sample is evidence about the 202 items you did not look at, and it needs to be considered against that whole untested population, not just written off as one small difference.
+
+## Use the template
+
+The free Audit sample selector template does all of this. Paste the population, set the threshold, sample size and seed, and the key items and random sample fill their own sheets with columns for the attribute tested, the result and exceptions. The summary sheet holds the coverage table and the selection record, ready to print into the file.
+
+It ships with the 240 vendor payments from this guide, so you can check it gives the same items before you use it on your own data.

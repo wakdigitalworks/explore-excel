@@ -1,0 +1,130 @@
+---
+slug: overdue-invoice-tracker-excel
+title: How to build an overdue invoice tracker in Excel
+category: Accounting
+summary: An aging report tells you who is late. A tracker tells you who to contact today, how, and who has already promised to pay, so Monday's chasing takes ten minutes instead of an hour.
+description: Build an overdue invoice tracker in Excel with follow-up dates, a Chase now status, reminder stages, promised payment dates and a weekly chase list.
+updated: 2027-02-11
+publish: 2027-02-11
+readingTime: 8
+template: invoice-register
+related: [IFS, FILTER, SORT, SUMIFS]
+---
+
+An [accounts receivable aging report](/blog/accounts-receivable-aging-report-excel/) answers "how much is late, and how late?". That is the right question at month end. On a Monday morning with a phone and an inbox, the question is different: who do I contact today, and what do I say?
+
+An overdue invoice tracker answers that one. It is the same list of invoices with three extra ideas: a date to follow up, a stage that says what kind of contact is due, and a record of who has promised to pay.
+
+## The example
+
+Seven invoices, checked on Monday, March 2, 2026. All are on 30-day terms.
+
+| Invoice | Customer | Due date | Amount | Paid |
+|---|---|---|---|---|
+| INV-2038 | Summit Builders | 2025-12-31 | $4,700 | $0 |
+| INV-2041 | Ridgeway Dental | 2026-02-04 | $3,200 | $0 |
+| INV-2044 | Lakeshore Print | 2026-02-11 | $1,850 | $1,000 |
+| INV-2047 | Harper & Co | 2026-02-14 | $1,200 | $1,200 |
+| INV-2049 | Bellwood Cafe | 2026-02-19 | $640 | $0 |
+| INV-2052 | Ridgeway Dental | 2026-02-27 | $2,450 | $0 |
+| INV-2055 | Northfield Clinic | 2026-03-04 | $5,100 | $0 |
+
+The register calculates what is still owed (amount less paid) and the days past the due date, measured against a date cell at the top. For a working tracker, that cell can be `=TODAY()`, because you want it to move.
+
+## Step 1: A follow-up date
+
+Chasing on the day after the due date feels abrupt, and payments are often a day or two behind. A week of grace is reasonable without letting the invoice go stale. With the due date in `D7` and the outstanding balance in `G7`:
+
+<Formula>=IF(OR(D7="",G7<=0),"",D7+7)</Formula>
+
+Paid invoices get no follow-up date. If your customers usually pay within a few days of the due date, shorten the grace. If they pay by monthly payment run, lengthen it to match.
+
+## Step 2: A status that says Chase now
+
+<Formula>=IF(G7<=0,"Settled",IF($C$4>J7,"Chase now","Awaiting"))</Formula>
+
+Three states, and only one needs action. Once the follow-up date has passed and money is still owed, the invoice reads Chase now. Everything else is either paid or still inside its grace period.
+
+| Invoice | Customer | Outstanding | Days overdue | Follow up | Status |
+|---|---|---|---|---|---|
+| INV-2038 | Summit Builders | $4,700 | 61 | 2026-01-07 | Chase now |
+| INV-2041 | Ridgeway Dental | $3,200 | 26 | 2026-02-11 | Chase now |
+| INV-2044 | Lakeshore Print | $850 | 19 | 2026-02-18 | Chase now |
+| INV-2047 | Harper & Co | $0 | 0 | | Settled |
+| INV-2049 | Bellwood Cafe | $640 | 11 | 2026-02-26 | Chase now |
+| INV-2052 | Ridgeway Dental | $2,450 | 3 | 2026-03-06 | Awaiting |
+| INV-2055 | Northfield Clinic | $5,100 | 0 | 2026-03-11 | Awaiting |
+
+Four invoices to chase, worth $9,390.
+
+## Step 3: A stage for each invoice
+
+"Chase now" says something is due, not what. An invoice 11 days late warrants a friendly email. One 61 days late warrants a phone call and probably a conversation about stopping further work. Add a stage based on days overdue, with [IFS](/formulas/ifs/):
+
+<Formula>=IF(G7<=0,"",IFS(H7=0,"Not due",H7<=7,"Grace period",H7<=20,"Send reminder",H7<=44,"Call",TRUE,"Final notice"))</Formula>
+
+| Invoice | Days overdue | Stage |
+|---|---|---|
+| INV-2038 | 61 | Final notice |
+| INV-2041 | 26 | Call |
+| INV-2044 | 19 | Send reminder |
+| INV-2049 | 11 | Send reminder |
+| INV-2052 | 3 | Grace period |
+| INV-2055 | 0 | Not due |
+
+The thresholds are a starting point. Agree them once, write them down, and apply them to everyone. Consistency matters more than the exact numbers, because customers learn very quickly which suppliers chase and which do not.
+
+## Step 4: Record promises to pay
+
+Half of chasing is remembering what you were told last time. Add two columns: the date of the last contact, and the date the customer promised to pay by. Then let a promise take the invoice off the chase list until the date passes:
+
+<Formula>=IF(G7<=0,"Settled",IF(AND(N7<>"",N7>=$C$4),"Promised",IF($C$4>J7,"Chase now","Awaiting")))</Formula>
+
+Here `N7` holds the promised date. While it is today or later, the status reads Promised. The day after it passes with the balance still unpaid, the invoice drops back to Chase now on its own.
+
+In the example, Lakeshore Print said on the phone last Friday that the remaining $850 would be paid by Friday, March 6. Enter that date and Lakeshore leaves this week's list. That leaves three invoices to chase, worth $8,540.
+
+<Callout type="tip" title="A broken promise is a signal">
+Customers who promise and miss are telling you more than customers who never promise at all. If you add a column that counts missed promises per customer, it becomes one of the best early warnings you have.
+</Callout>
+
+## Step 5: The weekly chase list
+
+Filtering the register works, but a separate sheet that always shows the current list is quicker. In Excel 365, [FILTER](/formulas/filter/) and [SORT](/formulas/sort/) build it in one formula:
+
+<Formula>=SORT(FILTER(Register!A7:K206,Register!K7:K206="Chase now","Nothing to chase"),7,-1)</Formula>
+
+`FILTER` keeps the rows whose status is Chase now. `SORT` orders them by the seventh column, the outstanding balance, largest first, so the biggest amounts are at the top. When nothing is overdue, the sheet says "Nothing to chase" rather than showing an error.
+
+In older versions of Excel, use AutoFilter on the Status column and sort by Outstanding. It is two clicks instead of a formula, and it works just as well.
+
+For the total at the top of the list, [SUMIFS](/formulas/sumifs/):
+
+<Formula>=SUMIFS(Register!G7:G206,Register!K7:K206,"Chase now")</Formula>
+
+## Step 6: Write the reminder from the row
+
+Reminder emails all say the same thing with different numbers. Build the sentence in a helper column and copy it into the email:
+
+<Formula>="Invoice "&A7&" for "&TEXT(G7,"$#,##0.00")&" was due on "&TEXT(D7,"mmmm d, yyyy")&" and is now "&H7&" days overdue."</Formula>
+
+For INV-2049 that reads: "Invoice INV-2049 for $640.00 was due on February 19, 2026 and is now 11 days overdue." The numbers come straight from the register, so they are never mistyped and never out of date.
+
+## A ten-minute Monday
+
+1. Open the tracker. The date updates itself.
+2. Enter any payments received since last week in the Paid column.
+3. Work down the chase list from the top: call the Call and Final notice rows, email the Send reminder rows.
+4. After each contact, enter the date and any promised payment date.
+
+That is the whole routine. Over a few weeks the tracker becomes a record of every conversation, which matters if an invoice ever ends up with a collections agency or in a dispute.
+
+## What the tracker tells an auditor
+
+Collection evidence also supports the year-end numbers. When deciding whether an old receivable will be collected, auditors look at what happened to it: was the customer contacted, did they respond, did they pay after the year end? A tracker with contact dates and promises answers those questions directly. An old balance with no record of anyone chasing it is much harder to defend.
+
+## Use the template
+
+The free Invoice register template has the follow-up date and the Chase now status built in, with aging buckets and a summary of totals by bucket. Filter on Chase now each Monday and you have your call list.
+
+The stage, last contact and promised date columns from Steps 3 and 4 are yours to add beside the Notes column. Put the stage formula in the first new column, then replace the Status formula with the Step 4 version so it reads your promised dates, and fill both down the 200 pre-formatted rows.
