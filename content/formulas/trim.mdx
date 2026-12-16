@@ -5,7 +5,7 @@ category: Text
 summary: Strip extra spaces
 description: TRIM removes leading and trailing spaces and reduces runs of spaces inside text to one. It is the first thing to try when a lookup fails on data that looks perfectly correct.
 versions: [All versions]
-updated: 2026-07-23
+updated: 2026-12-16
 readingTime: 4
 practiceFile: /downloads/practice/trim-practice.xlsx
 related: [SUBSTITUTE, LEN, XLOOKUP, IFERROR]
@@ -39,7 +39,7 @@ demo:
 mistakes:
   - level: error
     title: It does not remove every kind of space
-    body: TRIM only handles the ordinary space, character 32. Text copied from a web page often contains a non-breaking space, character 160, which TRIM ignores completely. Use SUBSTITUTE(A2,CHAR(160),"") first, then TRIM.
+    body: TRIM only handles the ordinary space, character 32. Text copied from a web page often contains a non-breaking space, character 160, which TRIM ignores completely. Use =TRIM(SUBSTITUTE(A2,CHAR(160)," ")), which turns them into ordinary spaces first so TRIM can tidy them.
   - level: warning
     title: Trimming does not change the original
     body: TRIM returns a cleaned copy in a new cell. The source is untouched. To clean data in place, copy the trimmed column and paste as values over the original.

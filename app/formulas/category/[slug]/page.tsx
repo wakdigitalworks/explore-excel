@@ -1,3 +1,4 @@
+import { metaDescription, pageTitle } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -19,12 +20,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const c = getCategory(slug);
   if (!c) return {};
   return {
-    title: c.title,
-    description: c.description,
+    title: pageTitle(c.title),
+    description: metaDescription(c.description),
     alternates: { canonical: `/formulas/category/${c.slug}/` },
     openGraph: {
       title: c.title,
-      description: c.description,
+      description: metaDescription(c.description),
       type: 'website',
       images: ['/og-image.png'],
       locale: 'en_US',

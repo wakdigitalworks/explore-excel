@@ -1,3 +1,4 @@
+import { metaDescription, pageTitle } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -26,12 +27,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!f) return {};
 
   return {
-    title: `${f.name} function in Excel`,
-    description: f.description,
+    title: pageTitle(`${f.name} function in Excel`),
+    description: metaDescription(f.description),
     alternates: { canonical: `/formulas/${f.slug}/` },
     openGraph: {
       title: `${f.name} function in Excel`,
-      description: f.description,
+      description: metaDescription(f.description),
       type: 'article',
       modifiedTime: f.updated,
       // Defining openGraph here replaces the one in layout.tsx wholesale, so
@@ -103,7 +104,7 @@ export default async function FormulaPage({ params }: Params) {
                 })}
               </span>
               <span aria-hidden="true">·</span>
-              <span>By Waseem, ACCA</span>
+              <span>By Waseem Ahmad Khan, ACCA</span>
               <span aria-hidden="true">·</span>
               <span>{f.readingTime} min read</span>
             </div>

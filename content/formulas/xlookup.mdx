@@ -4,8 +4,8 @@ name: XLOOKUP
 category: Lookup
 summary: Find a value in any direction
 description: XLOOKUP searches a range for a value and returns a matching result from another range. It replaces VLOOKUP, HLOOKUP and INDEX/MATCH with one function that looks in any direction and doesn't break when you insert a column.
-versions: [Excel 365, Excel 2021]
-updated: 2026-07-23
+versions: [Excel 365, Excel 2021 and later, Excel for the web]
+updated: 2026-12-16
 readingTime: 6
 practiceFile: /downloads/practice/xlookup-practice.xlsx
 related: [VLOOKUP, INDEX, MATCH, FILTER]
@@ -63,16 +63,16 @@ mistakes:
     body: '"North " and "North" are different values. Exported data frequently carries trailing spaces. Wrap the lookup value in TRIM() if you are not sure.'
   - level: warning
     title: Sharing with people on older Excel
-    body: XLOOKUP needs Excel 365 or Excel 2021. Open the file in Excel 2019 or earlier and every XLOOKUP becomes #NAME?. If the file goes to clients or auditors on older versions, use INDEX/MATCH instead.
+    body: XLOOKUP needs Excel 365, Excel 2021 or 2024, or Excel for the web. Open the file in Excel 2019 or earlier and every XLOOKUP becomes #NAME?. If the file goes to clients or auditors on older versions, use INDEX/MATCH instead.
 faq:
   - q: Is XLOOKUP better than VLOOKUP?
-    a: For most work, yes. It looks left as well as right, defaults to an exact match, has a built-in not-found value, and does not break when columns are inserted. The one reason to keep using VLOOKUP is compatibility — XLOOKUP needs Excel 365 or 2021.
+    a: For most work, yes. It looks left as well as right, defaults to an exact match, has a built-in not-found value, and does not break when columns are inserted. The one reason to keep using VLOOKUP is compatibility — XLOOKUP needs Excel 365, Excel 2021 or later, or Excel for the web.
   - q: Why does my XLOOKUP return #N/A?
     a: Nothing matched. The usual causes are a trailing space in the data, numbers stored as text, or a spelling difference. Add a fourth argument to return a readable message instead, and check the data with TRIM and ISNUMBER.
   - q: Can XLOOKUP return more than one column?
     a: Yes. Make return_array span several columns, for example C2:E7, and it spills the whole matching row. This is one thing VLOOKUP cannot do without repeating the formula.
   - q: Does XLOOKUP work in Excel 2019?
-    a: No. It was introduced in Excel 365 and is also in Excel 2021. In Excel 2019 and earlier it returns #NAME?. Use INDEX and MATCH if the file will be opened on older versions.
+    a: No. It was introduced in Excel 365 and is also in Excel 2021, Excel 2024 and Excel for the web. In Excel 2019 and earlier it returns #NAME?. Use INDEX and MATCH if the file will be opened on older versions.
   - q: Is XLOOKUP slower than VLOOKUP?
     a: On normal-sized data the difference is not noticeable. On very large sorted datasets, setting search_mode to 2 uses a binary search and is considerably faster than either.
 ---
@@ -91,7 +91,7 @@ Unlike VLOOKUP, the return column doesn't have to be to the right of the lookup 
 
 The fourth argument replaces the whole IFERROR wrapper you used to need.
 
-<Formula>=XLOOKUP("SKU-999", A2:A7, C2:C7, "Not in catalogue")</Formula>
+<Formula>=XLOOKUP("SKU-999", A2:A7, C2:C7, "Not in catalog")</Formula>
 
 <Callout type="tip" title="Worth knowing">
 With VLOOKUP you'd write `=IFERROR(VLOOKUP(...), "Not found")`, which also swallows genuine errors like #REF!. XLOOKUP only catches the not-found case, so real problems still surface.

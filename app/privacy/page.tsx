@@ -15,7 +15,7 @@ export default function PrivacyPage() {
       <span className="sec-lab">Legal</span>
       <h1>Privacy policy</h1>
       <p className="lede">
-        Last updated August 3, 2026. This explains what is collected, why, who it is shared
+        Last updated December 16, 2026. This explains what is collected, why, who it is shared
         with, and how to get it corrected or deleted.
       </p>
 
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
 
       <h2 id="who">Who is responsible</h2>
       <p>
-        Explore Excel is operated by Waseem, a sole operator. Explore Excel is the business
+        Explore Excel is operated by Waseem Ahmad Khan, a sole operator. Explore Excel is the business
         responsible for deciding how personal information on this site is handled. For any
         privacy question, or to exercise any of the rights below, use the address on the{' '}
         <Link href="/contact/">contact page</Link>.
@@ -176,6 +176,13 @@ export default function PrivacyPage() {
               <td>Generating responses in the AI assistant</td>
             </tr>
             <tr>
+              <td>Google Fonts</td>
+              <td>
+                Delivering the site&apos;s typefaces. Your browser fetches them from Google, which
+                sees your IP address and browser details as part of the request
+              </td>
+            </tr>
+            <tr>
               <td>Advertising network</td>
               <td>Serving ads, once enabled</td>
             </tr>
@@ -282,9 +289,11 @@ export default function PrivacyPage() {
 
       <h2 id="cookies">Cookies and tracking</h2>
       <p>
-        Analytics cookies, and — once advertising is switched on — cookies set by the
-        advertising network to measure ads. The site itself does not require cookies. The
-        formula library, the templates and the guides all work with cookies refused.
+        Visits are counted with Cloudflare Web Analytics, which sets no cookies and does not
+        follow you across other sites. Once advertising is switched on, the advertising
+        network may set cookies to serve and measure ads, and this page will say so before it
+        happens. The site itself does not require cookies. The formula library, the templates
+        and the guides all work with cookies refused.
       </p>
       <p>
         Some browsers send a &ldquo;Do Not Track&rdquo; signal. There is no common standard for

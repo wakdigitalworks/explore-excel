@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     template: '%s | Explore Excel',
   },
   description:
-    'Live, interactive Excel formula reference. Edit the spreadsheet on the page and watch the result update. Free templates, worked examples and the mistakes to avoid.',
+    'Live, interactive Excel formula reference. Edit the spreadsheet on the page and watch the result update. Free templates and worked examples.',
   openGraph: {
     type: 'website',
     siteName: SITE.name,

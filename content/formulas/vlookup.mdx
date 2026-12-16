@@ -24,7 +24,7 @@ arguments:
     required: false
     description: FALSE for an exact match. TRUE or omitted gives an approximate match and requires sorted data. Always write FALSE unless you specifically want banding.
 demo:
-  file: Product catalogue.xlsx
+  file: Product catalog.xlsx
   columns: [A, B, C, D]
   headers: [SKU, Product, Price, Stock]
   editable: [2, 3]
@@ -44,7 +44,7 @@ demo:
     - label: Missing value
       formula: '=VLOOKUP("SKU-999", A2:D7, 3, FALSE)'
     - label: Wrapped in IFERROR
-      formula: '=IFERROR(VLOOKUP("SKU-999", A2:D7, 3, FALSE), "Not in catalogue")'
+      formula: '=IFERROR(VLOOKUP("SKU-999", A2:D7, 3, FALSE), "Not in catalog")'
 mistakes:
   - level: error
     title: Forgetting FALSE on the last argument
@@ -85,7 +85,7 @@ The range starts at column A because that is where the SKUs are. Column 3 counts
 
 On its own, a missing value gives #N/A, which looks broken in a report.
 
-<Formula>=IFERROR(VLOOKUP("SKU-999", A2:D7, 3, FALSE), "Not in catalogue")</Formula>
+<Formula>=IFERROR(VLOOKUP("SKU-999", A2:D7, 3, FALSE), "Not in catalog")</Formula>
 
 <Callout type="warning" title="Use IFERROR carefully">
 IFERROR hides every error, not just #N/A. A #REF! caused by a deleted column would also be swallowed, so a genuinely broken formula would look like a missing value. IFNA catches only the not-found case, which is usually what you actually want.
@@ -95,7 +95,7 @@ IFERROR hides every error, not just #N/A. A #REF! caused by a deleted column wou
 
 With TRUE, VLOOKUP finds the largest value at or below your lookup value. This is how commission bands and tax tables are built — but the column being searched must be numeric and sorted ascending.
 
-The catalogue above is sorted by SKU, which is text, so an approximate match on column A would be meaningless. In a real banding table the first column would hold the lower bound of each band:
+The catalog above is sorted by SKU, which is text, so an approximate match on column A would be meaningless. In a real banding table the first column would hold the lower bound of each band:
 
 <Formula>=VLOOKUP(15.20, C2:C7, 1, FALSE)</Formula>
 

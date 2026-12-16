@@ -1,3 +1,4 @@
+import { metaDescription, pageTitle } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -20,12 +21,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const g = getGuide(slug);
   if (!g) return {};
   return {
-    title: g.title,
-    description: g.description,
+    title: pageTitle(g.title),
+    description: metaDescription(g.description),
     alternates: { canonical: `/learn/${g.slug}/` },
     openGraph: {
       title: g.title,
-      description: g.description,
+      description: metaDescription(g.description),
       type: 'article',
       images: ['/og-image.png'],
       locale: 'en_US',
@@ -88,7 +89,7 @@ export default async function GuidePage({ params }: Params) {
               })}
             </span>
             <span aria-hidden="true">·</span>
-            <span>By Waseem, ACCA</span>
+            <span>By Waseem Ahmad Khan, ACCA</span>
             <span aria-hidden="true">·</span>
             <span>{guide.readingTime} min read</span>
           </div>

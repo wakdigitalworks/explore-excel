@@ -86,7 +86,7 @@ Both must be true. Every pair you add makes the count smaller, because the condi
 
 <Formula>=COUNTIFS(D2:D7, ">5000", D2:D7, "<13000")</Formula>
 
-The same range appears twice, with a lower and an upper bound. This is the standard way to build a band, and it is how ageing buckets and tax brackets are counted.
+The same range appears twice, with a lower and an upper bound. This is the standard way to build a band, and it is how aging buckets and tax brackets are counted.
 
 <Callout type="tip" title="Use it as a diagnostic">
 When a SUMIFS returns zero and you cannot see why, run COUNTIFS with identical criteria. If the count is zero, the criteria are wrong or the data is not what you think it is. If the count is right but the sum is zero, the sum range is the problem. This narrows the search in one step.
