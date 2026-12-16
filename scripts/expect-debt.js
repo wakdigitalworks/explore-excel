@@ -8,8 +8,8 @@
  * one of them is wrong and the difference says which row to look at.
  *
  * The rules modelled here are exactly the ones the workbook implements,
- * including its two documented simplifications: minimum payments stay fixed,
- * and leftover money in the month a debt clears waits for the next month.
+ * including its documented simplification that minimum payments stay fixed.
+ * Money left over in the month a debt clears moves on to the next debt.
  */
 
 const { DEBTS, EXTRA_PAYMENT, START_SERIAL, HORIZON } = require('./build-templates.js');
@@ -58,22 +58,28 @@ function simulate(order) {
   for (let m = 1; m <= HORIZON; m++) {
     const opening = [...balances];
 
-    // Freed-up minimums join the extra payment.
-    const pool = EXTRA_PAYMENT
-      + opening.reduce((t, b, i) => t + (b <= 0 ? mins[i] : 0), 0);
-
-    // The target is the live debt no live debt outranks.
-    const target = opening.map((b, i) =>
-      b > 0 && !opening.some((ob, j) => ob > 0 && order[j] < order[i]) ? 1 : 0);
-
     const interest = opening.map((b, i) => (b <= 0 ? 0 : r2(b * aprs[i] / 12)));
-    const payment = opening.map((b, i) =>
-      b <= 0 ? 0 : Math.min(b + interest[i], mins[i] + target[i] * pool));
+
+    // Each live debt takes its minimum, capped at what it owes.
+    const minPaid = opening.map((b, i) => (b <= 0 ? 0 : Math.min(b + interest[i], mins[i])));
+
+    // Spare money: the extra payment plus every minimum not needed in full.
+    const pool = EXTRA_PAYMENT + mins.reduce((t, m) => t + m, 0)
+      - minPaid.reduce((t, m) => t + m, 0);
+
+    // Spare money goes to debts in payoff order; each gets what is left after
+    // every higher-priority debt is cleared.
+    const payment = opening.map((b, i) => {
+      if (b <= 0) return 0;
+      const ahead = opening.reduce((t, ob, j) =>
+        t + (order[j] < order[i] ? ob + interest[j] - minPaid[j] : 0), 0);
+      return Math.min(b + interest[i], minPaid[i] + Math.max(0, pool - ahead));
+    });
     balances = opening.map((b, i) => r2(b + interest[i] - payment[i]));
 
     rows.push({
       month: m,
-      dateSerial: edate(START_SERIAL, m),
+      dateSerial: edate(START_SERIAL, m - 1),
       interest,
       payment,
       balances: [...balances],
