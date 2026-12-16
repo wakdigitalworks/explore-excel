@@ -13,6 +13,8 @@ export interface Article {
   level?: string;
   /** Blog posts only. */
   category?: string;
+  /** Blog posts only: slug of the template the post leads to. */
+  template?: string;
 }
 
 function toArticle(slug: string, data: Record<string, unknown>, body: string): Article {
@@ -26,6 +28,7 @@ function toArticle(slug: string, data: Record<string, unknown>, body: string): A
     related: (data.related as string[]) ?? [],
     level: data.level as string | undefined,
     category: data.category as string | undefined,
+    template: data.template as string | undefined,
     body,
   };
 }

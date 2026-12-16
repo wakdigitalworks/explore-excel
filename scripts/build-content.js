@@ -39,9 +39,105 @@ function readDir(dir) {
     });
 }
 
-const formulas = readDir('formulas');
-const guides = readDir('guides');
-const blog = readDir('blog');
+// ---------------------------------------------------------------------------
+// Scheduled publishing
+//
+// Any .mdx file can carry `publish: YYYY-MM-DD` in its frontmatter. Until that
+// date (in Pakistan time, Asia/Karachi), the page is left out of the build
+// completely: no page, no blog list entry, no sitemap entry, no search result,
+// and its address returns "page not found". On or after the date it is
+// included like any other page. Files with no `publish` date are always live.
+//
+// .github/workflows/scheduled-publish.yml rebuilds and deploys the site on
+// publishing days, so a scheduled page goes live without anyone merging.
+//
+// PUBLISH_AS_OF=YYYY-MM-DD overrides "today", to preview a future build:
+//   PUBLISH_AS_OF=2027-01-12 npm run build
+// ---------------------------------------------------------------------------
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function todayInPakistan() {
+  // en-CA formats as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Karachi',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+const AS_OF = process.env.PUBLISH_AS_OF || todayInPakistan();
+if (!DATE_RE.test(AS_OF)) {
+  throw new Error(`PUBLISH_AS_OF must be YYYY-MM-DD, got "${AS_OF}"`);
+}
+
+// gray-matter turns an unquoted 2026-12-22 into a Date; accept both forms.
+function publishDate(item, dir) {
+  const v = item.data.publish;
+  if (v === undefined || v === null || v === '') return null;
+  const s = v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
+  if (!DATE_RE.test(s) || Number.isNaN(new Date(s).getTime())) {
+    // Fails the build, so the pull request check stops a mistyped date.
+    throw new Error(`content/${dir}/${item.slug}.mdx: publish must be YYYY-MM-DD, got "${s}"`);
+  }
+  return s;
+}
+
+function schedule(items, dir) {
+  const live = [];
+  const hidden = [];
+  for (const item of items) {
+    const when = publishDate(item, dir);
+    if (when && when > AS_OF) {
+      hidden.push({ slug: item.slug, when });
+      continue;
+    }
+    if (when) {
+      // A scheduled page counts as new on its publish day, so it sorts to the
+      // top of the blog list and the sitemap shows the right date.
+      const updated = item.data.updated instanceof Date
+        ? item.data.updated.toISOString().slice(0, 10)
+        : String(item.data.updated ?? '');
+      if (!updated || updated < when) item.data.updated = when;
+      item.data.publish = when;
+    }
+    live.push(item);
+  }
+  return { live, hidden };
+}
+
+const formulaSet = schedule(readDir('formulas'), 'formulas');
+const guideSet = schedule(readDir('guides'), 'guides');
+const blogSet = schedule(readDir('blog'), 'blog');
+
+// Links from live pages to pages that are not out yet show as plain text until
+// the target goes live, so readers never land on "page not found".
+const hiddenPaths = new Set([
+  ...formulaSet.hidden.map((h) => `/formulas/${h.slug}/`),
+  ...guideSet.hidden.map((h) => `/learn/${h.slug}/`),
+  ...blogSet.hidden.map((h) => `/blog/${h.slug}/`),
+]);
+const hiddenFormulas = new Set(formulaSet.hidden.map((h) => h.slug.toLowerCase()));
+
+function unlinkHidden(item) {
+  item.body = item.body.replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, (m, text, href) => {
+    const clean = href.split('#')[0];
+    const withSlash = clean.endsWith('/') ? clean : clean + '/';
+    return hiddenPaths.has(withSlash) ? text : m;
+  });
+  if (Array.isArray(item.data.related) && hiddenFormulas.size) {
+    item.data.related = item.data.related.filter(
+      (r) => !hiddenFormulas.has(String(r).toLowerCase().replace(/\./g, '-'))
+    );
+  }
+  return item;
+}
+
+const formulas = formulaSet.live.map(unlinkHidden);
+const guides = guideSet.live.map(unlinkHidden);
+const blog = blogSet.live.map(unlinkHidden);
+const scheduled = [...formulaSet.hidden, ...guideSet.hidden, ...blogSet.hidden];
 
 const banner =
   '// GENERATED FILE — do not edit by hand.\n' +
@@ -58,4 +154,11 @@ fs.writeFileSync(OUT_FILE, banner + body);
 
 console.log(
   `Bundled content: ${formulas.length} formulas, ${guides.length} guides, ${blog.length} blog posts -> lib/content-data.generated.ts`
+);
+console.log(
+  `Publishing as of ${AS_OF} (Pakistan time). Scheduled for later: ${
+    scheduled.length
+      ? scheduled.sort((a, b) => a.when.localeCompare(b.when)).map((h) => `${h.slug} (${h.when})`).join(', ')
+      : 'none'
+  }`
 );

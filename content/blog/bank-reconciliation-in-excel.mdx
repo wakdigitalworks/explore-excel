@@ -1,0 +1,168 @@
+---
+slug: bank-reconciliation-in-excel
+title: How to do a bank reconciliation in Excel, step by step
+category: Accounting
+summary: One real month taken from first number to zero difference, including the $90 gap that turned out to be two swapped digits.
+description: Do a bank reconciliation in Excel step by step. Match the statement to the ledger, list timing items, and find the last difference with a worked example.
+updated: 2026-12-16
+readingTime: 9
+template: bank-reconciliation
+related: [COUNTIFS, SUMIFS, COUNTIF, XLOOKUP]
+---
+
+A bank reconciliation answers one question: does the cash in your books agree with the cash the bank says you have, and if not, why not?
+
+It is the first control I test in almost every audit, because when it is not done, everything downstream rests on a number nobody has checked. The good news is that it is not hard. It is a matching exercise followed by a short list, and Excel is very good at both.
+
+This walks through one month, start to finish.
+
+## The example
+
+A small design studio closes March 2026. Two numbers do not agree:
+
+| | Amount |
+|---|---|
+| Closing balance per bank statement | $18,420.50 |
+| Closing balance per cash book | $17,021.25 |
+| Gap | $1,399.25 |
+
+The gap is not an error yet. Most of it will be timing. The job is to explain every dollar of it.
+
+## Step 1: Put both lists side by side
+
+Two sheets, one for each source, with the same four columns: Date, Description, Reference, Amount.
+
+Paste the bank export onto a sheet called `Statement` and leave it alone. Do the same with your cash book or ledger export on a sheet called `Ledger`. Never clean the export in place. If you need to tidy it, do it on another sheet, so the original is still there to check against. The [audit trail](/blog/audit-trail/) post explains why that matters.
+
+Most bank exports split withdrawals and deposits into two columns. Combine them into one signed amount before you do anything else, with the deposit in `E2` and the withdrawal in `D2`:
+
+<Formula>=E2-D2</Formula>
+
+<Callout type="warning" title="One sign convention on both sheets">
+Money in is positive and money out is negative, on the statement and in the ledger. If one sheet records a payment as `250` and the other as `-250`, nothing will ever match, and you will spend an hour finding out why.
+</Callout>
+
+## Step 2: Match every line
+
+On the `Statement` sheet, add a column that asks whether the same amount exists in the ledger. [COUNTIFS](/formulas/countifs/) does it in one line:
+
+<Formula>=IF(COUNTIFS(Ledger!$D$2:$D$200, D2) > 0, "Yes", "No")</Formula>
+
+Copy the same idea onto the `Ledger` sheet, pointing back at `Statement`. Every line on both sides is now marked `Yes` or `No`.
+
+The `No` lines are your reconciliation. Everything marked `Yes` exists on both sides and needs no further thought.
+
+### When the same amount appears twice
+
+If the bank shows two payments of $500 and your ledger shows one, the simple version marks both bank lines `Yes`. One of them is hiding a real difference.
+
+Counting occurrences fixes it. This version only marks the second $500 as matched if the ledger also contains a second $500:
+
+<Formula>=IF(COUNTIFS($D$2:D2, D2) <= COUNTIFS(Ledger!$D$2:$D$200, D2), "Yes", "No")</Formula>
+
+The first range grows as you copy it down, so it counts how many times this amount has appeared so far on this sheet. If that count is higher than the number of times the amount appears in the ledger, the extra line is genuinely unmatched. There is a full walkthrough of this pattern in [reconciling two lists when amounts repeat](/blog/reconcile-two-lists-in-excel/).
+
+If your volumes are high, add a date window so a bank line only matches a ledger line posted within five days of it:
+
+```
+=IF(COUNTIFS(Ledger!$D$2:$D$200, D2,
+    Ledger!$A$2:$A$200, ">="&A2-5,
+    Ledger!$A$2:$A$200, "<="&A2+5) > 0, "Yes", "No")
+```
+
+Automation narrows the search. It does not replace reading the reference column on anything that looks odd.
+
+## Step 3: Sort the unmatched lines
+
+For the studio, filtering both sheets on `No` leaves eight lines.
+
+**In the ledger but not on the statement**
+
+| Item | Amount | What it is |
+|---|---|---|
+| Deposit, 31 March | $2,400.00 | Banked on the last day, clears in April |
+| Check #1047 | -$1,250.00 | Sent, not yet cashed |
+| Check #1049 | -$2,860.75 | Sent, not yet cashed |
+
+These are timing differences. The bank will catch up, so they adjust the bank side.
+
+**On the statement but not in the ledger**
+
+| Item | Amount | What it is |
+|---|---|---|
+| Monthly account fee | -$45.00 | Nobody posted it |
+| Interest earned | $12.50 | Nobody posted it |
+| Design software subscription | -$189.00 | Direct debit, bill never entered |
+
+These are real transactions your books are missing. They adjust the book side, and each one needs a journal entry.
+
+That leaves one pair, which we will come back to.
+
+## Step 4: Build the reconciliation statement
+
+The standard layout adjusts each side to what it would show if everything had cleared and been posted. Both sides should land on the same number.
+
+| Bank side | |
+|---|---|
+| Balance per bank statement | $18,420.50 |
+| Add: deposits in transit | $2,400.00 |
+| Less: outstanding checks | -$4,110.75 |
+| **Adjusted bank balance** | **$16,709.75** |
+
+| Book side | |
+|---|---|
+| Balance per cash book | $17,021.25 |
+| Less: bank fee | -$45.00 |
+| Add: interest | $12.50 |
+| Less: software direct debit | -$189.00 |
+| **Adjusted book balance** | **$16,799.75** |
+
+The totals come straight from the matching columns with [SUMIFS](/formulas/sumifs/), so you never retype a figure:
+
+```
+Deposits in transit:   =SUMIFS(Ledger!$D:$D, Ledger!$E:$E, "No", Ledger!$D:$D, ">0")
+Outstanding checks:    =SUMIFS(Ledger!$D:$D, Ledger!$E:$E, "No", Ledger!$D:$D, "<0")
+Statement-only items:  =SUMIFS(Statement!$D:$D, Statement!$E:$E, "No")
+```
+
+Add one final cell, the difference between the two adjusted balances, and give it a conditional format that turns it red when it is not zero. That cell is the whole point of the exercise.
+
+Here it says **$90.00**.
+
+## Step 5: Find the last difference
+
+A leftover difference almost always comes from one of three things: a transposition, something posted twice, or something posted with the wrong sign. Each one leaves a fingerprint.
+
+<Callout type="tip" title="The divide-by-9 test">
+If the difference divides exactly by 9, look for two swapped digits first. A transposition always produces a difference that is a multiple of 9.
+</Callout>
+
+$90 divided by 9 is 10, a clean result. Back on the two sheets, there is one remaining pair of unmatched lines:
+
+- Statement, 18 March: client payment, $1,230.00
+- Ledger, 18 March: client payment, $1,320.00
+
+Same client, same day, digits swapped. Someone typed $1,320 into the books when the client paid $1,230.
+
+The fix is a correcting entry reducing the receipt by $90. With that posted, the adjusted book balance falls to $16,709.75 and the difference cell turns zero.
+
+The other two causes look different:
+
+- **Posted twice:** the difference equals one transaction exactly. Count that amount in the ledger with `COUNTIFS` and look for a 2.
+- **Wrong sign:** the difference is exactly double one transaction. Halve it and search for the result.
+
+## Step 6: Post the entries and sign it off
+
+The reconciliation is not finished when the difference reaches zero. It is finished when:
+
+1. The book-side items (fee, interest, subscription and the $90 correction) are posted as journal entries
+2. Deposits in transit and outstanding checks are listed by date and reference, so next month you can confirm they cleared
+3. The file is saved with the period in the name, such as `Bank-rec-2026-03.xlsx`, and someone other than the preparer has reviewed it
+
+Point 2 is the one people skip and the one auditors check. A check that is still outstanding four months later is not a timing difference. It is a lost check, a stale payment, or a payment that was never sent, and each of those needs a decision.
+
+## Use the template
+
+The free Bank reconciliation template does steps 1 to 4 for you. Paste the statement and the ledger, enter the opening balance, and the matching, the reconciliation statement and the difference cell calculate themselves. It matches amounts one to one in order, so a repeated amount never hides an uncleared twin.
+
+It still matches on amount, so keep your own eye on the reference column. That part was never going to be automated.

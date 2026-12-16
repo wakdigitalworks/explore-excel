@@ -1,0 +1,121 @@
+---
+slug: purchase-order-tracker-excel
+title: Purchase order tracker in Excel that flags late deliveries
+category: Accounting
+summary: Track every open purchase order, see what is late and by how much, and know what you are still committed to paying, with six real-looking orders as of one month end.
+description: Build a purchase order tracker in Excel that flags late deliveries, tracks partial receipts, totals open commitments and supports a three-way match.
+updated: 2027-01-07
+publish: 2027-01-07
+readingTime: 8
+template: purchase-order
+related: [SUMIFS, COUNTIFS, IF, IFS]
+---
+
+A purchase order log answers three questions that come up every week. What have we ordered that has not arrived? Which of those are late? How much are we still committed to paying?
+
+Most PO logs answer the first and stop there. A list of order numbers with a status column someone remembers to update is not a tracker. The fix is to let dates do the work, so the log tells you what is late without anyone having to notice.
+
+## The columns
+
+One row per purchase order:
+
+| Column | Holds |
+|---|---|
+| PO number | PO-1041 |
+| Vendor | Who it was ordered from |
+| Order date | When it was raised |
+| Expected date | Order date plus lead time |
+| PO value | The total ordered |
+| Received | Value received so far |
+| Outstanding | PO value minus received |
+| Days late | How far past the expected date |
+| Action | What to do next |
+
+Put the as-of date in one labeled cell at the top. `=TODAY()` works for a live log, but type a fixed date for a month-end report, so the numbers do not change when someone opens the file next week.
+
+## The example
+
+As of August 31, with a standard lead time of 21 days:
+
+| PO | Vendor | Ordered | Expected | Value | Received |
+|---|---|---|---|---|---|
+| PO-1041 | Northaero | Jul 7 | Jul 28 | 2,174.46 | 2,174.46 |
+| PO-1042 | Southend | Jul 12 | Aug 2 | 3,480.00 | 0 |
+| PO-1043 | Keller Office | Jul 20 | Aug 10 | 640.00 | 400.00 |
+| PO-1044 | Brightline Packaging | Aug 3 | Aug 24 | 1,920.00 | 0 |
+| PO-1045 | Delta Fasteners | Aug 14 | Sep 4 | 5,310.00 | 0 |
+| PO-1046 | Northaero | Aug 25 | Sep 15 | 2,760.00 | 0 |
+
+## Expected date and days late
+
+Expected date is the order date plus the lead time. Keep the lead time in a settings cell, not typed into the formula:
+
+<Formula>=C5+Settings!$B$2</Formula>
+
+If one vendor is always slower, add a lead time column and use that instead of the single setting.
+
+Days late only counts if something is still outstanding and the expected date has passed:
+
+<Formula>=IF(AND(G5>0, $C$2>D5), $C$2-D5, 0)</Formula>
+
+`G5` is outstanding and `$C$2` is the as-of date. Without the outstanding test, every completed order would keep counting up days late forever.
+
+## The action column
+
+[IFS](/formulas/ifs/) checks conditions in order and stops at the first one that is true, so put the most decisive test first:
+
+<Formula>=IFS(G5<=0, "Complete", D5<$C$2, "Chase vendor", D5-$C$2<=7, "Due soon", TRUE, "Open")</Formula>
+
+Run it on the six orders:
+
+| PO | Outstanding | Days late | Action |
+|---|---|---|---|
+| PO-1041 | 0 | 0 | Complete |
+| PO-1042 | 3,480.00 | 29 | Chase vendor |
+| PO-1043 | 240.00 | 21 | Chase vendor |
+| PO-1044 | 1,920.00 | 7 | Chase vendor |
+| PO-1045 | 5,310.00 | 0 | Due soon |
+| PO-1046 | 2,760.00 | 0 | Open |
+
+PO-1043 is the one a manual status column usually gets wrong. Most of it arrived, so someone marked it received. The last $240 is three weeks late and nobody is chasing it.
+
+<Callout type="tip" title="Track value, not just quantity">
+Partial receipts are where PO logs drift. Recording received value, not just a Yes or No, keeps the outstanding column honest and gives you the commitment figure below for free.
+</Callout>
+
+## What you are still committed to
+
+The summary at the top is three [SUMIFS](/formulas/sumifs/) and a total:
+
+- **Total committed:** all six orders, $16,284.46.
+- **Received:** $2,574.46.
+- **Still to arrive:** $13,710.00, the sum of the outstanding column.
+- **Overdue:** $5,640.00, outstanding where days late is above zero.
+
+<Formula>=SUMIFS(G5:G50, H5:H50, ">0")</Formula>
+
+That overdue figure is what goes in a weekly purchasing update. "Three orders worth $5,640 are late, the oldest by 29 days" is a sentence someone can act on.
+
+Add a check that the pieces add up. Received plus still to arrive should equal total committed. A cell that shows Agrees or Does not agree catches a row that was pasted in without a formula.
+
+## Catching duplicate POs
+
+A purchase order raised twice is an easy way to receive and pay for the same goods twice. Flag any PO number that appears more than once with [COUNTIF](/formulas/countif/):
+
+<Formula>=IF(COUNTIF($A$5:$A$500, A5)>1, "Duplicate", "")</Formula>
+
+It is also worth checking the same vendor and value on different PO numbers within a few days of each other. [COUNTIFS](/formulas/countifs/) on vendor and value finds candidates for a human to look at. Not every match is a mistake, but every mistake looks like a match.
+
+## Three-way match before payment
+
+When the invoice arrives, the tracker is half of the most basic control in purchasing: the three-way match. Before paying, check that three documents agree:
+
+1. **The purchase order:** what was ordered, at what price.
+2. **The goods received record:** what actually arrived.
+3. **The vendor invoice:** what you are being asked to pay.
+
+An invoice for PO-1043 for the full $640 should not be paid in full, because only $400 has been received. Add an invoiced column next to received, and flag any row where invoiced is more than received. In my audit work, this is the check I see skipped most often, and the one that finds money most reliably.
+
+## Use the template
+
+The free Purchase order template includes the PO form itself and a PO log built the way this post describes. Lead time and tax rate sit on a Settings sheet. The log works out expected dates, outstanding values, days late and an action for every order, and the summary shows total committed, value still to arrive and overdue value, with a check that the totals agree.

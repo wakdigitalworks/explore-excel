@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 
 /**
@@ -30,10 +31,22 @@ function slugify(s: string): string {
     .replace(/\s+/g, '-');
 }
 
-/** Handles `code`, **bold** and *italic* within a line. */
+/**
+ * Handles `code`, **bold** and [internal links](/formulas/sumifs/) within a
+ * line. Only site-relative links are turned into anchors; anything else stays
+ * as plain text, so content cannot point readers off the site by accident.
+ */
 function inline(text: string): ReactNode {
-  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(\/[^)\s]*\))/g);
   return parts.map((part, i) => {
+    const link = part.match(/^\[([^\]]+)\]\((\/[^)\s]*)\)$/);
+    if (link && !link[2].startsWith('//')) {
+      return (
+        <Link href={link[2]} key={i}>
+          {link[1]}
+        </Link>
+      );
+    }
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       return <code key={i}>{part.slice(1, -1)}</code>;
     }

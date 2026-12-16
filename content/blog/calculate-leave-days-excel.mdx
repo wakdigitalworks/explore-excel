@@ -1,0 +1,99 @@
+---
+slug: calculate-leave-days-excel
+title: Calculate leave days in Excel without weekends or holidays
+category: Formulas
+summary: Count the working days in a leave request, skip public holidays, handle a Friday and Saturday weekend, and work out the return date, with one real holiday-season request.
+description: Calculate leave days in Excel without weekends or holidays using NETWORKDAYS, NETWORKDAYS.INTL for other weekends, and WORKDAY for the return date.
+updated: 2026-12-24
+publish: 2026-12-24
+readingTime: 7
+template: attendance-tracker
+related: [NETWORKDAYS, WEEKDAY, COUNTIFS, SUMIFS]
+---
+
+An employee asks for leave from Monday, December 21, to Friday, January 1. That is twelve calendar days. How many days come off their leave balance?
+
+The answer is not twelve, and it is not ten either. Working it out by hand with a calendar is slow and easy to get wrong, which is why leave balances are one of the most argued-about numbers in any HR spreadsheet.
+
+## NETWORKDAYS does the counting
+
+[NETWORKDAYS](/formulas/networkdays/) counts the working days between two dates, including both ends, and skips Saturdays and Sundays:
+
+<Formula>=NETWORKDAYS(B2, C2)</Formula>
+
+With the start date in `B2` and the end date in `C2`, the request above returns `10`. Two full weeks, Monday to Friday.
+
+Both dates count. A one-day leave request, with the same start and end date, returns 1, which is what you want.
+
+## Taking out public holidays
+
+Christmas Day and New Year's Day both fall inside the request, both on a Friday. Neither should come off the leave balance.
+
+List the holidays for the year on their own sheet, one date per cell, and give the range a name, such as `Holidays`. Then add it as the third argument:
+
+<Formula>=NETWORKDAYS(B2, C2, Holidays)</Formula>
+
+Now the answer is `8`.
+
+A holiday that falls on a weekend is not subtracted twice. NETWORKDAYS only removes holiday dates that would otherwise have been working days. If your organization moves a weekend holiday to the Friday or Monday, list the observed date, the day people actually take off, not the official one.
+
+<Callout type="warning" title="Holidays must be real dates">
+If the holiday list was typed or pasted as text, NETWORKDAYS ignores it without any error, and every request is overcounted. Check one cell with `=ISNUMBER(A2)`. The post on [why Excel dates go wrong](/blog/excel-dates-not-working/) shows how to fix a whole column at once.
+</Callout>
+
+## Other weekends: NETWORKDAYS.INTL
+
+Not every team works Monday to Friday. A team that works Sunday to Thursday has a Friday and Saturday weekend, and plain NETWORKDAYS will count the wrong days.
+
+`NETWORKDAYS.INTL` takes a weekend argument before the holidays:
+
+<Formula>=NETWORKDAYS.INTL(B2, C2, 7, Holidays)</Formula>
+
+The `7` means Friday and Saturday. The codes you will use most:
+
+| Code | Weekend |
+|---|---|
+| 1 | Saturday and Sunday (the default) |
+| 7 | Friday and Saturday |
+| 11 | Sunday only |
+| 17 | Saturday only |
+
+For anything unusual, use a seven-character text pattern instead, starting from Monday, where `1` is a day off. A Friday and Saturday weekend is `"0000110"`. A team that works Monday to Saturday with Sunday off is `"0000001"`.
+
+The same December request, for a team with a Friday and Saturday weekend and neither Christmas nor New Year's Day as a holiday, comes to 9 days: Monday to Thursday in the first week, then Sunday to Thursday in the second.
+
+If your team spans offices with different weekends, put the weekend code in a column next to each employee and point the formula at it. One formula then works for everyone.
+
+## Half days
+
+NETWORKDAYS only counts whole days. Record half days in their own column and subtract them:
+
+<Formula>=NETWORKDAYS(B2, C2, Holidays) - D2*0.5</Formula>
+
+With `D2` holding the number of half days in the request. It is more honest than typing 7.5 over the formula, which breaks the next time someone changes the dates.
+
+## The return date
+
+To tell the employee when they are back, use `WORKDAY`, which steps forward a number of working days from a date:
+
+<Formula>=WORKDAY(C2, 1, Holidays)</Formula>
+
+One working day after Friday, January 1, skipping the weekend, is Monday, January 4. `WORKDAY.INTL` takes the same weekend codes as NETWORKDAYS.INTL.
+
+## Leave balance
+
+Once each request has its day count, the balance is an entitlement minus what has been taken. With requests listed on a sheet called `Leave`, employee names in column A and days in column E:
+
+<Formula>=$C2 - SUMIFS(Leave!$E:$E, Leave!$A:$A, $A2)</Formula>
+
+Add a condition on the year, or on a status column, so only approved requests in the current year count. [SUMIFS](/formulas/sumifs/) takes as many conditions as you need, and [COUNTIFS](/formulas/countifs/) will tell you how many separate requests each person made.
+
+## Three checks before you trust the numbers
+
+- **The end date is not before the start date.** NETWORKDAYS returns a negative number if they are reversed, and the leave balance goes up instead of down.
+- **The holiday range is locked.** If it is written as `A2:A15` rather than `$A$2:$A$15` or a name, it slides down as you copy the formula and later rows miss holidays.
+- **The holiday list covers the right year.** A list for 2026 does nothing for a request in January 2027. Add next year's dates before the first request arrives, not after.
+
+## Use the template
+
+The free Attendance and leave tracker records each person's day with a code, P for present, V for vacation, S for sick and so on, and counts every code per person for the month. Use the formulas above alongside it to size a leave request before it is approved, then mark the approved days in the tracker.

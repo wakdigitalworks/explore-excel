@@ -1,0 +1,122 @@
+---
+slug: gantt-chart-excel-conditional-formatting
+title: Make a Gantt chart in Excel with conditional formatting
+category: Spreadsheet design
+summary: A Gantt chart drawn by one formula rule, so the bars move by themselves when a date changes, plus the dollar sign that breaks most attempts.
+description: Build a Gantt chart in Excel with conditional formatting. One rule draws every bar, finished tasks change color, weekends shade and today gets a line.
+updated: 2027-01-05
+publish: 2027-01-05
+readingTime: 8
+template: project-tracker-gantt
+related: [AND, WEEKDAY, NETWORKDAYS, IF]
+---
+
+The usual way to build a Gantt chart in Excel is a stacked bar chart with the first series made invisible. It works, but it is fiddly to set up, awkward to print, and it falls apart when someone adds a task in the middle.
+
+There is a simpler way. The chart lives in the cells themselves, drawn by one conditional formatting rule. Change a start date and the bar moves. Add a row and it gets a bar. Nothing to redraw.
+
+## The task list
+
+Start with one row per task:
+
+| # | Task | Owner | Start | Days | End | Progress |
+|---|---|---|---|---|---|---|
+| 1 | Scope and requirements | Adams | 2026-01-05 | 4 | 2026-01-08 | 100% |
+| 2 | Data audit | Brennan | 2026-01-09 | 3 | 2026-01-11 | 100% |
+| 3 | Build data model | Adams | 2026-01-12 | 6 | 2026-01-17 | 60% |
+| 4 | Reporting layer | Raman | 2026-01-18 | 5 | 2026-01-22 | 20% |
+
+Type the start date and the number of days. Let the end date calculate:
+
+<Formula>=D7+E7-1</Formula>
+
+The `-1` matters. A four-day task that starts on Monday ends on Thursday, not Friday. Leave it out and every bar is one day too long, which looks fine until two tasks that should meet start to overlap.
+
+## The timeline row
+
+To the right of the task columns, put one column per day. Put the chart's first date in a labeled cell, say `B3`, and build the header from it:
+
+<Formula>=$B$3+0</Formula>
+
+In the next cell, `=$B$3+1`, then `+2`, and so on across. Format the header cells with the custom format `d` so each shows just the day number, and narrow the columns to about 3 characters wide.
+
+Change `B3` and the whole timeline shifts. That one cell is what keeps the chart reusable.
+
+<Callout type="warning" title="The header must hold real dates">
+If the header cells contain text such as "5 Jan", the rule below compares a date with text and draws nothing. Check one header cell with `=ISNUMBER(I6)`. It should say TRUE.
+</Callout>
+
+## The rule that draws every bar
+
+Select the whole grid, for example `I7:AX30`, with `I7` as the active cell. Then go to Home, Conditional Formatting, New Rule, Use a formula to determine which cells to format, and enter:
+
+<Formula>=AND($D7<>"", I$6>=$D7, I$6<=$F7)</Formula>
+
+Pick a fill color and click OK. Every task now has a bar.
+
+In plain words, the rule says: color this cell if the row has a start date, and the date at the top of this column falls between the row's start and end.
+
+### Why the dollar signs are the whole trick
+
+When this rule misbehaves, the cause is almost always one of these anchors. The rule is written for the top-left cell, `I7`, and Excel adjusts it for every other cell in the range.
+
+- `$D7` locks the column but not the row. Every cell in row 7 reads its start date from column D, and row 8 reads from `D8`.
+- `I$6` locks the row but not the column. Every cell in column I compares against the date in `I6`, and column J against `J6`.
+
+Get one of them wrong and the result is easy to spot. With `D7` instead of `$D7`, the bars slide to the right. With `I6` instead of `I$6`, rows further down compare against blank cells and draw nothing.
+
+If the bars look wrong, open Manage Rules and check the Applies to range first. A rule written for `I7` but applied from `I8` is off by a row everywhere.
+
+## Showing what is finished
+
+Add a second rule, above the first in Manage Rules, with a darker fill:
+
+<Formula>=AND($D7<>"", I$6>=$D7, I$6<=$F7, $G7>=1)</Formula>
+
+It is the same test with one extra condition: progress is 100%. Finished tasks now read differently from open ones at a glance.
+
+If you would rather show partial progress inside each bar, shade the first part of the bar instead:
+
+<Formula>=AND($D7<>"", I$6>=$D7, I$6<$D7+ROUND($E7*$G7, 0))</Formula>
+
+For task 3, six days at 60% shades the first four days: `ROUND(6*0.6, 0)` is 4.
+
+## Weekends and today
+
+Two more rules make the chart much easier to read.
+
+Shade weekends in light gray across the whole grid:
+
+<Formula>=WEEKDAY(I$6, 2)>5</Formula>
+
+With `2` as the second argument, [WEEKDAY](/formulas/weekday/) numbers Monday as 1 and Sunday as 7, so anything above 5 is Saturday or Sunday. Put this rule at the bottom of the list so task bars sit on top of it.
+
+Mark today with a colored left border:
+
+<Formula>=I$6=TODAY()</Formula>
+
+Rule order decides which format wins when two rules apply to the same cell. In Manage Rules, the higher rule wins.
+
+## Calendar days or working days
+
+Look again at task 2. It starts on Friday, January 9, lasts three days, and ends on Sunday, January 11. Unless your team works weekends, that is not true.
+
+If durations are working days, calculate the end date with `WORKDAY` instead:
+
+<Formula>=WORKDAY(D7, E7-1)</Formula>
+
+Now task 2 runs Friday, Monday, Tuesday and ends on January 13. Add a holiday range as the third argument and those days are skipped too. To count working days across the whole project, use [NETWORKDAYS](/formulas/networkdays/) on the earliest start and the latest end.
+
+Pick one convention and say which in the header, Days or Working days. A plan that mixes them is wrong in a way nobody notices until the deadline.
+
+## A status column that updates itself
+
+Beside the progress column, one formula keeps the status honest:
+
+<Formula>=IF(D7="", "", IF(G7>=1, "Done", IF(G7>0, "In progress", IF(D7<TODAY(), "Late", "Not started"))))</Formula>
+
+Late here means the start date has passed and nothing has been done. It is a blunt test, but it is exactly the conversation a project review should start with.
+
+## Use the template
+
+The free Project tracker with Gantt template is built this way. Set the start date in `B3`, enter tasks with a start date and a number of days, and the bars, the done color, the weekend shading and the status column all follow. A summary sheet counts tasks by status and gives the overall progress, the latest finish date and the working days in the plan.

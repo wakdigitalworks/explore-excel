@@ -6,6 +6,7 @@ import ArticleBody from '@/components/ArticleBody';
 import { JsonLd } from '@/lib/json-ld';
 import { getPost, getPostSlugs, getPosts } from '@/lib/articles';
 import { getAllFormulas } from '@/lib/content';
+import { getTemplate } from '@/lib/templates';
 import { articleSchema, breadcrumbSchema } from '@/lib/schema';
 
 interface Params {
@@ -41,6 +42,7 @@ export default async function PostPage({ params }: Params) {
   const post = getPost(slug);
   if (!post) notFound();
 
+  const template = post.template ? getTemplate(post.template) : undefined;
   const formulas = getAllFormulas();
   const related = formulas.filter((f) => post.related.includes(f.name));
   const others = getPosts().filter((p) => p.slug !== post.slug).slice(0, 2);
@@ -95,6 +97,18 @@ export default async function PostPage({ params }: Params) {
           </div>
 
           <ArticleBody source={post.body} />
+
+          {template && (
+            <div className="dl">
+              <div>
+                <div className="dl-t">Free template: {template.title}</div>
+                <div className="dl-s">{template.summary}</div>
+              </div>
+              <Link className="btn btn-p" href={`/templates/${template.slug}/`}>
+                Get the template
+              </Link>
+            </div>
+          )}
 
           {related.length > 0 && (
             <>
