@@ -1,0 +1,143 @@
+---
+slug: credit-card-reconciliation-excel
+title: How to do a credit card reconciliation in Excel
+category: Accounting
+summary: A company card statement agreed to the books, including a hotel bill that changed in currency conversion, a charge with no receipt, and a dinner that missed the statement by two days.
+description: Reconcile a company credit card statement to the books in Excel. Match charges, handle currency and missing receipts, and get the difference to zero.
+updated: 2027-02-09
+publish: 2027-02-09
+readingTime: 8
+template: bank-reconciliation
+related: [COUNTIF, COUNTIFS, SUMIFS, INDEX]
+---
+
+A credit card reconciliation compares the card company's statement with the card account in your books and explains every difference. It works like a [bank reconciliation](/blog/bank-reconciliation-in-excel/), with a few twists of its own: the balance is money you owe rather than money you have, the statement closes on a date that is rarely the month end, and charges in foreign currencies change amount on the way through.
+
+Company cards also carry a risk that bank accounts mostly do not: spending that nobody approved before it happened. The reconciliation is where that gets caught.
+
+## The example
+
+A company card, March 2026. The statement closes on March 28 and shows a balance of **$1,292.45**. The card account in the books shows **$1,251.15** at March 31. The difference is $41.30.
+
+Both started from the same opening balance of $1,842.60, which was paid off on March 2.
+
+The statement:
+
+| Date | Description | Amount |
+|---|---|---|
+| Mar 2 | Payment, thank you | -$1,842.60 |
+| Mar 4 | Skyway Airlines | $486.20 |
+| Mar 6 | Cloudsuite software | $59.99 |
+| Mar 9 | Paper Plus office supplies | $132.45 |
+| Mar 12 | Hotel Alfama Lisbon, EUR 389.00 | $418.37 |
+| Mar 12 | Foreign transaction fee | $12.55 |
+| Mar 18 | City Rides | $38.70 |
+| Mar 21 | Paper Plus refund | -$24.99 |
+| Mar 26 | Online marketplace order | $74.18 |
+| Mar 28 | Annual card fee | $95.00 |
+
+The card account in the books:
+
+| Date | Description | Amount |
+|---|---|---|
+| Mar 2 | Card payment | -$1,842.60 |
+| Mar 4 | Flight to Lisbon | $486.20 |
+| Mar 6 | Software subscription | $59.99 |
+| Mar 9 | Office supplies | $132.45 |
+| Mar 12 | Hotel, Lisbon | $412.00 |
+| Mar 18 | Taxi | $38.70 |
+| Mar 21 | Office supplies returned | -$24.99 |
+| Mar 30 | Client dinner | $146.80 |
+
+## Step 1: Pick one sign convention
+
+On a card, a charge increases what you owe and a payment or refund reduces it. Enter charges as positive and payments and refunds as negative, on both lists.
+
+<Callout type="warning" title="One sign convention on both sheets">
+It does not matter which way round you choose, as long as both lists use the same one. Card exports are inconsistent: some show charges as negative, some show payments in a separate column. Fix the signs before you match, or every line will look unmatched.
+</Callout>
+
+## Step 2: Match the lines
+
+Each statement line needs a partner in the books with the same amount. The matching formula from the bank reconciliation works unchanged. With the statement amount in `D5` and the books on a sheet called Ledger:
+
+<Formula>=IF(COUNTIF($D$5:D5,D5)<=COUNTIF(Ledger!$D$5:$D$154,D5),"Yes","No")</Formula>
+
+[COUNTIF](/formulas/countif/) counts how many times this amount has appeared so far on the statement and compares it with how many times it appears in the books. If the same $59.99 subscription appears twice on the statement but only once in the books, the first is matched and the second is not. The [reconciling two lists guide](/blog/reconcile-two-lists-in-excel/) explains why that matters.
+
+Run the same formula the other way on the Ledger sheet. In the example, six lines match on both sides. What is left:
+
+| Side | Date | Description | Amount |
+|---|---|---|---|
+| Statement only | Mar 12 | Hotel Alfama Lisbon | $418.37 |
+| Statement only | Mar 12 | Foreign transaction fee | $12.55 |
+| Statement only | Mar 26 | Online marketplace order | $74.18 |
+| Statement only | Mar 28 | Annual card fee | $95.00 |
+| Books only | Mar 12 | Hotel, Lisbon | $412.00 |
+| Books only | Mar 30 | Client dinner | $146.80 |
+
+## Step 3: Sort what is left
+
+Every unmatched line is one of four things.
+
+**A charge after the statement closed.** The client dinner on March 30 is in the books but not on the statement, because the statement closed on March 28. It will be on April's statement. Nothing to post.
+
+**A foreign currency difference.** The hotel cost EUR 389.00. The cardholder's expense claim converted it at an estimated rate and recorded $412.00. The card company converted it at its own rate and charged $418.37. These are the same charge, so pair them. The $6.37 difference is a real cost that needs posting.
+
+<Callout type="tip" title="Matching on amount cannot see this pair">
+Because the two hotel amounts differ, any amount-based match will leave both unmatched. That is not a failure. It shows you exactly where the conversion difference is. Pair them by date and description, and the difference between them is what goes into the books.
+</Callout>
+
+**A charge the card company made.** The foreign transaction fee of $12.55 and the annual fee of $95.00 are not on anyone's receipt. They need posting, usually to bank charges.
+
+**A charge with no record in the books.** The $74.18 online order has no matching entry because nobody submitted a receipt. This is the one that needs a person, not a journal. Ask the cardholder what it was for, get the receipt, and post it. If it turns out to be personal spending, it is recovered from the cardholder rather than expensed.
+
+## Step 4: The reconciliation statement
+
+Set both sides out so they arrive at the same adjusted balance:
+
+| | Amount |
+|---|---|
+| Balance per statement, March 28 | $1,292.45 |
+| Add: charges in the books, not yet on the statement | $146.80 |
+| **Adjusted statement balance** | **$1,439.25** |
+| | |
+| Balance per books, March 31 | $1,251.15 |
+| Add: foreign transaction fee | $12.55 |
+| Add: annual card fee | $95.00 |
+| Add: hotel currency difference | $6.37 |
+| Add: online order, receipt to follow | $74.18 |
+| **Adjusted book balance** | **$1,439.25** |
+
+Both sides arrive at $1,439.25, so the $41.30 is fully explained. The items added to the book side are the journal entries to post. The item added to the statement side is timing and needs nothing.
+
+Check the arithmetic the other way too: the four book adjustments total $188.10, and $188.10 less the $146.80 timing item is $41.30, the original difference.
+
+## Step 5: Post and close
+
+Before signing off:
+
+1. Post the three bank charges and the currency difference
+2. Post the online order once the receipt is in, or record it as owed by the cardholder
+3. Note the client dinner so you can tick it off on April's statement
+4. Have someone other than the cardholder review the statement and the receipts
+
+Point 4 is the control that matters most. A cardholder who reconciles and approves their own card can approve their own spending.
+
+## What to look for on company cards
+
+The reconciliation proves the statement and the books agree. It does not prove the spending was appropriate. While the statement is in front of you, look for:
+
+- **Missing receipts that keep recurring** for the same cardholder
+- **Round amounts and cash withdrawals,** which are hard to support with a receipt
+- **Purchases just under an approval limit,** or one purchase split into two
+- **Personal-looking merchants,** such as supermarkets or streaming services, on a business card
+- **Charges on weekends or during leave**
+
+None of these proves anything on its own. Each is a reason to ask.
+
+## Use the template
+
+The free Bank reconciliation template works for credit cards as well as bank accounts. Paste the statement and the card account, enter the opening balance, and the matching and the difference calculate. With the March figures above it shows a difference of zero.
+
+Its labels use bank words. On a card, read "deposits in transit" as charges in your books not yet on the statement, and "items on the statement only" as fees and charges you have not posted yet. The hotel will appear on both sides as unmatched items, because the amounts differ. That is your prompt to post the $6.37.

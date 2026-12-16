@@ -1,0 +1,138 @@
+---
+slug: accrued-expenses-schedule-excel
+title: How to build an accrued expenses schedule in Excel
+category: Accounting
+summary: List what you owe but have not been billed for, build the month-end journal and its reversal with SUMIFS, then check each estimate against the real invoice when it arrives.
+description: Build an accrued expenses schedule in Excel. The month-end journal by account, its reversal, invoice matching, variance tolerances and accuracy.
+updated: 2027-02-04
+publish: 2027-02-04
+readingTime: 9
+template: accrued-expenses-schedule
+related: [SUMIFS, COUNTIFS, EOMONTH, IF]
+---
+
+At the end of every month, some costs have been incurred but not yet billed. The electricity has been used, but the bill comes on the 10th. The freight has been delivered, but the carrier invoices fortnightly. The accountant worked the hours, but the invoice follows the month after.
+
+If those costs are left until the invoice arrives, this month's expenses are too low and next month's too high. An accrual puts them in the right month: debit the expense now, credit a liability called accrued expenses, and take it back out when the real invoice is posted.
+
+An accruals schedule is the list behind that entry. Built well, it also tells you how good your estimates are.
+
+## The example
+
+February 2027 month end. Five costs have been incurred and not invoiced:
+
+| Vendor | Description | Account | Basis | Accrued |
+|---|---|---|---|---|
+| Metro Power & Light | Electricity, February | 6100 Utilities | Prior invoice | $1,900.00 |
+| Carter & Wells CPA | Bookkeeping support, February | 6200 Professional fees | Contract | $2,400.00 |
+| Brightline Logistics | Freight on February shipments | 6300 Freight and delivery | Goods received, not invoiced | $3,600.00 |
+| Quickstaff | Temp labor, week ending February 26 | 6500 Contract labor | Timesheet | $1,260.00 |
+| Telnet | Internet and phones, February | 6700 Telephone and internet | Prior invoice | $289.00 |
+| **Total** | | | | **$9,449.00** |
+
+## Step 1: One row per cost, with its basis
+
+Each accrual gets a row: the period end, vendor, description, expense account, basis and amount.
+
+The basis column is the one people leave out and the one that matters most later. It records how the amount was arrived at: the contract price, a timesheet, the last invoice, goods received that have not been billed, or an estimate. An auditor will ask how every accrual was calculated. "Timesheet" or "contract" can be checked in a minute. "Estimate" starts a conversation.
+
+Keep the basis to a short list and use a drop-down, so the same thing is always described the same way and the schedule can be filtered by it.
+
+## Step 2: The journal, by account
+
+The month-end journal debits each expense account with its total and credits accrued expenses with the lot. With the month-end date in `$B$4` and the account number in `A13`:
+
+<Formula>=SUMIFS(Accruals!$F$7:$F$306,Accruals!$A$7:$A$306,">="&EOMONTH($B$4,-1)+1,Accruals!$A$7:$A$306,"<="&EOMONTH($B$4,0),Accruals!$D$7:$D$306,A13)</Formula>
+
+The date conditions pick out one month. `EOMONTH($B$4,-1)+1` is the first day of the month: the last day of the previous month, plus one. `EOMONTH($B$4,0)` is the last day. [EOMONTH](/formulas/eomonth/) means the formula works whatever date in the month is typed, and the period end column can hold any date in the month without breaking it.
+
+For February:
+
+| Date | Account | Debit | Credit |
+|---|---|---|---|
+| 2027-02-28 | 6100 Utilities | $1,900.00 | |
+| 2027-02-28 | 6200 Professional fees | $2,400.00 | |
+| 2027-02-28 | 6300 Freight and delivery | $3,600.00 | |
+| 2027-02-28 | 6500 Contract labor | $1,260.00 | |
+| 2027-02-28 | 6700 Telephone and internet | $289.00 | |
+| 2027-02-28 | 2100 Accrued expenses | | $9,449.00 |
+| | **Total** | **$9,449.00** | **$9,449.00** |
+
+Put a check under the totals that says "Agrees" when debits equal credits. An account number on the schedule that is missing from the journal's account list will make them differ, which is exactly what the check is for.
+
+## Step 3: The reversal
+
+On the first day of the next month, the same entry goes in reversed: credit each expense, debit accrued expenses. In the example that is dated March 1, 2027, the month-end date plus one.
+
+The reversal is what stops the cost being counted twice. When the real invoice arrives in March, it is posted in the normal way to the expense account. The reversal has already taken the accrual back out, so the two cancel and only the invoice remains.
+
+Here is how that works with January's electricity:
+
+| Entry | Date | Utilities expense |
+|---|---|---|
+| Accrual | Jan 31 | $1,850.00 Dr |
+| Reversal | Feb 1 | $1,850.00 Cr |
+| Invoice posted | Feb 12 | $1,912.40 Dr |
+
+January carries $1,850.00 of electricity, close to the real figure. February's account shows a net $62.40 for January, the amount by which the estimate was out, plus its own February costs. The estimate error always lands in the month the invoice arrives. If the errors are small, nobody notices. If they are large, both months are misstated.
+
+## Step 4: Match the invoice when it arrives
+
+When the bill comes in, go back to the accrual and enter the invoice amount and number. The variance is the invoice less the accrual:
+
+<Formula>=IF(OR(F7="",G7=""),"",G7-F7)</Formula>
+
+and as a percentage of the accrual:
+
+<Formula>=IF(OR(I7="",N(F7)=0),"",I7/F7)</Formula>
+
+Then a status decides which differences are worth a look. A good rule flags an accrual only if it is out by more than a percentage **and** by more than an amount:
+
+<Formula>=IF(G7="","Awaiting invoice",IF(AND(ABS(I7)>Settings!$B$7,ABS(J7)>Settings!$B$6),"Review estimate","Settled"))</Formula>
+
+With tolerances of 10% and $250, January's accruals came out like this:
+
+| Vendor | Accrued | Invoice | Variance | % | Status |
+|---|---|---|---|---|---|
+| Metro Power & Light | $1,850.00 | $1,912.40 | $62.40 | 3.4% | Settled |
+| Carter & Wells CPA | $2,400.00 | $2,400.00 | $0.00 | 0.0% | Settled |
+| Brightline Logistics | $3,150.00 | $3,980.00 | $830.00 | 26.3% | Review estimate |
+| Cedar Facilities | $600.00 | $545.00 | -$55.00 | -9.2% | Settled |
+| Quickstaff | $1,680.00 | $1,680.00 | $0.00 | 0.0% | Settled |
+
+Why both tests? Cedar Facilities was 9.2% out, close to the line, but only by $55.00. A small item can easily miss by 20% without mattering to anyone. Brightline was out by 26.3% and $830.00, and that is worth understanding before next month's accrual.
+
+<Callout type="tip" title="A review is about next month">
+Brightline's January freight was accrued at $3,150.00 from the goods received, and the invoice was $3,980.00. Perhaps fuel surcharges were left out, or a shipment was missed. Whatever the reason, February's accrual for the same vendor is $3,600.00. If the basis has not changed, ask whether it should.
+</Callout>
+
+## Step 5: Accuracy over time
+
+A summary by month shows what was accrued, what was invoiced against it, how many accruals are still waiting for an invoice, and the net variance:
+
+| Month | Accrued | Invoiced | Awaiting invoice | Net variance | Accuracy |
+|---|---|---|---|---|---|
+| Jan-27 | $9,680.00 | $10,517.40 | 0 | $837.40 | 91.3% |
+| Feb-27 | $9,449.00 | $289.00 | 4 | $0.00 | 100.0% |
+
+Accuracy here is one less the net variance divided by the accruals that have been invoiced: 1 less $837.40 over $9,680.00, or 91.3% for January. February's 100% only covers Telnet, the one invoice received so far, so it will change as the other four arrive.
+
+Read net variance with care. An accrual $500 too high and another $500 too low net to zero and look perfect. The line detail in Step 4 is where the real picture is.
+
+The awaiting column is worth watching too. An accrual still waiting for an invoice three months later is a problem. The invoice may have been posted without reference to the accrual, which means the cost has been counted twice, or the cost may never come, which means the accrual should be released.
+
+## What auditors look for
+
+At the year end, auditors test accruals from two directions.
+
+**Are the accruals that are there supported?** They pick accruals and ask for the basis. A contract, a timesheet or a goods received note is quick evidence. An "Estimate" with no working behind it is not.
+
+**Are any missing?** This is the search for unrecorded liabilities. Auditors look at invoices received and payments made in the weeks after the year end, and check that any cost belonging to the old year was either accrued or already in payables. Statements from suppliers help here too, as covered in [how to reconcile a vendor statement](/blog/vendor-statement-reconciliation-excel/).
+
+A schedule that records the basis and matches every invoice back to its accrual answers both questions before they are asked.
+
+## Use the template
+
+The free Accrued expenses schedule template has all of this built in: a Settings sheet for the month, tolerances and your chart of accounts, the accruals list with drop-downs for account and basis, the journal and its reversal with checks, and the twelve-month summary. It ships with the January and February accruals from this guide.
+
+Change the month on the Settings sheet and the journal rebuilds for that month. The accruals list keeps every month, so the history and the summary grow as you go.

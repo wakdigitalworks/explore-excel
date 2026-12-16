@@ -2012,17 +2012,1011 @@ async function purchaseOrder() {
 }
 
 // ---------------------------------------------------------------
+// Second-batch templates (accounting): AP register, prepaid schedule,
+// accruals schedule, audit sample selector. Same house theme and helpers.
+// ---------------------------------------------------------------
 
+const col = (n) => {
+  let s = '';
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+};
+
+const label = (ws, r, c, text) => {
+  const cell = ws.getCell(r, c);
+  cell.value = text;
+  cell.font = { name: BODY_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
+  return cell;
+};
+
+const note = (ws, r, c, text) => {
+  const cell = ws.getCell(r, c);
+  cell.value = text;
+  cell.font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+  return cell;
+};
+
+/** A calculated cell shown as a figure in a summary block. */
+const calc = (ws, r, c, formula, numFmt, opts = {}) => {
+  const cell = ws.getCell(r, c);
+  cell.value = { formula };
+  cell.numFmt = numFmt;
+  cell.border = box;
+  cell.font = body(opts.bold ? { bold: true } : {});
+  if (opts.fillArgb) cell.fill = fill(opts.fillArgb);
+  if (opts.align) cell.alignment = { horizontal: opts.align };
+  return cell;
+};
+
+/** The agree/out-by check cell used at the foot of every summary. */
+const check = (ws, r, c, diffFormula) => {
+  const cell = ws.getCell(r, c);
+  cell.value = { formula: `IF(ROUND(${diffFormula},2)=0,"Agrees","Out by "&TEXT(${diffFormula},"#,##0.00"))` };
+  cell.font = { name: HEAD_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
+  cell.fill = fill(MINT);
+  cell.border = box;
+  cell.alignment = { horizontal: 'center' };
+  return cell;
+};
+
+const MONEY = '#,##0.00;(#,##0.00);"-"';
+const COUNT = '#,##0;(#,##0);-';
+
+// ---------------------------------------------------------------
+// 8. Accounts payable register: due dates, aging, duplicate check,
+//    and a vendor statement reconciliation
+// ---------------------------------------------------------------
+
+const AP_TERMS = [
+  ['Due on receipt', 0], ['Net 10', 10], ['Net 15', 15], ['Net 30', 30],
+  ['Net 45', 45], ['Net 60', 60], ['Net 90', 90],
+];
+
+/** Vendor, invoice no., invoice date, terms, amount, paid. Dates are fixed. */
+const AP_BILLS = [
+  ['Northaero Supplies', 'INV-2231', 46331, 'Net 30', 4860.0, 0],
+  ['Brightline Logistics', 'BL-88310', 46338, 'Net 15', 1275.5, 1275.5],
+  ['Cedar Office Supply', '10442', 46346, 'Net 30', 412.8, 0],
+  ['Keystone Facilities', 'RENT-DEC', 46357, 'Due on receipt', 2500.0, 2500.0],
+  ['Cedar Office Supply', '10467', 46356, 'Net 30', 412.8, 0],
+  ['Metro Power & Light', '7730-1126', 46359, 'Net 15', 938.42, 0],
+  ['Northaero Supplies', 'inv 2231', 46364, 'Net 30', 4860.0, 0],
+  ['Brightline Logistics', 'BL-88452', 46366, 'Net 15', 2140.0, 0],
+  ['Delta Castings', 'DC/5521', 46370, 'Net 45', 9600.0, 4000.0],
+  ['Keystone Facilities', 'RENT-JAN', 46388, 'Due on receipt', 2500.0, 0],
+  ['Delta Castings Inc.', 'DC-5521', 46371, 'Net 45', 9600.0, 0],
+];
+
+const AP_VENDORS = ['Northaero Supplies', 'Brightline Logistics', 'Cedar Office Supply',
+  'Keystone Facilities', 'Metro Power & Light', 'Delta Castings', 'Delta Castings Inc.'];
+
+/** Lines as Brightline's own statement shows them. */
+const AP_STATEMENT = [
+  ['BL-88310', 46338, 1275.5],
+  ['BL-88452', 46366, 2140.0],
+  ['BL-88519', 46372, 655.0],
+];
+
+const AP_BUCKETS = ['Current', '1-30', '31-60', '61-90', '90+'];
+
+const AP = {
+  asOf: 5, window: 6, termsHead: 9, termsFirst: 10, termsLast: 19,
+  head: 6, first: 7, last: 306,
+  stVendor: 4, stDate: 5, stBal: 6, stHead: 9, stFirst: 10, stLast: 69,
+};
+
+async function apRegister() {
+  setTheme('house');
+  USD = USD2;
+  const wb = new ExcelJS.Workbook();
+
+  readMe(wb,
+    'A register of the bills you owe. It calculates each due date from the payment terms, ages what is unpaid into 30, 60 and 90 day buckets, flags bills that look like they have been entered twice, and reconciles one vendor at a time against that vendor\'s own statement.',
+    [
+      '#Setting it up once',
+      'On the Settings sheet, check the as-of date and the payment terms table. Terms are looked up by name, so a bill marked Net 45 is due 45 days after its invoice date. Add your own terms to the blank rows if a vendor uses something unusual.',
+      '#Entering bills',
+      'On the Bills sheet fill the blue columns: vendor, the vendor\'s invoice number, invoice date, terms, amount and what you have paid so far. Due date, outstanding, days overdue, the aging bucket and the status all calculate. Type the vendor name the same way every time, because the aging and the statement check group by it.',
+      '#The duplicate check',
+      'Column M compares every bill with every other one. Same invoice no. means the vendor and the cleaned invoice number match another row: the classic double entry, caught even when one copy was typed as INV-2231 and the other as inv 2231. Same no., other vendor means the number matches a bill from a different vendor, usually a vendor entered under two names. Same amount within 30 days catches the same bill entered under two numbers. That last one also catches genuine repeat charges, so treat it as a question, not a verdict.',
+      '#Aging',
+      'Aging runs from the due date against the as-of date. A bill not yet due is Current. The Aging sheet totals by vendor and bucket, and its check row tells you if any vendor on the Bills sheet is missing from the vendor list.',
+      '#Reconciling a vendor statement',
+      'On the Statement check sheet, pick the vendor, enter the statement date and closing balance, and paste the open items from their statement. Each line is matched to your register on invoice number. The reconciliation beside the lines explains every difference between their balance and yours, and the check cell should read Agrees.',
+      '#Reading the results',
+      'Matched means the same invoice shows the same open amount on both sides. Missing from your books means they billed it and you have not entered it. You show it paid is usually a payment still in transit. Amount differs points to a part payment, a credit note or a keying error on one side. On the Bills sheet, Not on statement marks a bill you think you owe that they do not show, which is often a bill entered twice.',
+      '#As-of date',
+      'The as-of date starts as TODAY(), which suits a working list. For a month-end report, type the period-end date over it before you save, or the report will change every time the file is opened. The sample bills use fixed dates, so they will age as time passes: delete them and enter your own.',
+    ]);
+
+  // ---------------- Settings ----------------
+  const st = wb.addWorksheet('Settings', { properties: { tabColor: { argb: MUTED } } });
+  setup(st, { widths: [30, 16, 66] });
+  titleBlock(st, 1, 'Settings', 'Entered once, used on every bill', 3);
+  headerRow(st, 4, ['Setting', 'Value', 'What it does']);
+  label(st, AP.asOf, 1, 'As-of date');
+  st.getCell(AP.asOf, 2).value = { formula: 'TODAY()' };
+  st.getCell(AP.asOf, 2).numFmt = DATE;
+  st.getCell(AP.asOf, 3).value = 'Aging and status measure against this. Type a date over it for a month-end report.';
+  label(st, AP.window, 1, 'Due soon window (days)');
+  st.getCell(AP.window, 2).value = 7;
+  st.getCell(AP.window, 3).value = 'A bill due within this many days shows as Due soon.';
+  bodyBlock(st, AP.asOf, AP.window, 1, 3);
+  markInput(st, AP.asOf, 2);
+  markInput(st, AP.window, 2);
+  st.getCell(AP.asOf, 2).numFmt = DATE;
+  [AP.asOf, AP.window].forEach((r) => {
+    st.getCell(r, 3).font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+    st.getCell(r, 2).alignment = { horizontal: 'right' };
+  });
+
+  sectionHeading(st, AP.termsHead - 1, 1, 'Payment terms');
+  headerRow(st, AP.termsHead, ['Terms', 'Days', 'Notes']);
+  AP_TERMS.forEach(([t, d], i) => {
+    st.getCell(AP.termsFirst + i, 1).value = t;
+    st.getCell(AP.termsFirst + i, 2).value = d;
+  });
+  bodyBlock(st, AP.termsFirst, AP.termsLast, 1, 3, { 2: COUNT });
+  for (let r = AP.termsFirst; r <= AP.termsLast; r++) { markInput(st, r, 1); markInput(st, r, 2); st.getCell(r, 2).numFmt = '0'; }
+  note(st, AP.termsFirst, 3, 'Days are counted from the invoice date.');
+  note(st, AP.termsFirst + AP_TERMS.length, 3, 'Blank rows are for your own terms.');
+
+  const ASOF = `Settings!$B$${AP.asOf}`;
+  const WIN = `Settings!$B$${AP.window}`;
+  const TERMS = `Settings!$A$${AP.termsFirst}:$B$${AP.termsLast}`;
+
+  // ---------------- Bills ----------------
+  const b = wb.addWorksheet('Bills', { properties: { tabColor: { argb: GREEN } } });
+  setup(b, {
+    widths: [22, 14, 12, 15, 13, 13, 11, 13, 9, 10, 11, 14, 29, 17],
+    freeze: [2, AP.head], landscape: true, titleRow: AP.head,
+  });
+  titleBlock(b, 1, 'Accounts Payable Register', 'Due dates, aging and a duplicate check on every bill', 14);
+  label(b, 4, 1, 'As-of date');
+  const asof = b.getCell(4, 2);
+  asof.value = { formula: ASOF };
+  asof.numFmt = DATE;
+  asof.font = body({ bold: true });
+  asof.fill = fill(MINT);
+  asof.border = box;
+  note(b, 4, 3, 'Set on the Settings sheet. Aging and status measure against it.');
+
+  headerRow(b, AP.head, ['Vendor', 'Invoice no.', 'Invoice date', 'Terms', 'Amount', 'Paid',
+    'Due date', 'Outstanding', 'Days overdue', 'Bucket', 'Status', 'Clean invoice no.',
+    'Duplicate check', 'Statement']);
+  const R = (c) => `$${c}$${AP.first}:$${c}$${AP.last}`;
+  for (let r = AP.first; r <= AP.last; r++) {
+    const i = r - AP.first;
+    if (AP_BILLS[i]) AP_BILLS[i].forEach((v, c) => { b.getCell(r, c + 1).value = v; });
+    b.getCell(r, 7).value = { formula: `IF(OR(C${r}="",D${r}=""),"",C${r}+VLOOKUP(D${r},${TERMS},2,FALSE))` };
+    b.getCell(r, 8).value = { formula: `IF(E${r}="","",E${r}-N(F${r}))` };
+    b.getCell(r, 9).value = { formula: `IF(OR(G${r}="",H${r}=""),"",IF(H${r}<=0,0,MAX(0,${ASOF}-G${r})))` };
+    b.getCell(r, 10).value = {
+      formula: `IF(I${r}="","",IF(H${r}<=0,"Paid",IF(I${r}=0,"Current",IF(I${r}<=30,"1-30",IF(I${r}<=60,"31-60",IF(I${r}<=90,"61-90","90+"))))))`,
+    };
+    b.getCell(r, 11).value = {
+      formula: `IF(OR(A${r}="",G${r}=""),"",IF(H${r}<=0,"Paid",IF(I${r}>0,"Overdue",IF(G${r}-${ASOF}<=${WIN},"Due soon","Not due"))))`,
+    };
+    b.getCell(r, 12).value = {
+      formula: `IF(B${r}="","",SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(UPPER(TRIM(B${r}))," ",""),"-",""),"/",""),"INV",""))`,
+    };
+    b.getCell(r, 13).value = {
+      formula: `IF(OR(A${r}="",L${r}=""),"",IF(COUNTIFS(${R('A')},A${r},${R('L')},L${r})>1,"Same invoice no.",IF(COUNTIFS(${R('L')},L${r})>1,"Same no., other vendor",IF(COUNTIFS(${R('A')},A${r},${R('E')},E${r},${R('C')},">="&C${r}-30,${R('C')},"<="&C${r}+30)>1,"Same amount within 30 days",""))))`,
+    };
+    b.getCell(r, 14).value = {
+      formula: `IF(OR(A${r}<>'Statement check'!$B$${AP.stVendor},H${r}<=0),"",IF(COUNTIFS('Statement check'!$D$${AP.stFirst}:$D$${AP.stLast},L${r})>0,"On statement","Not on statement"))`,
+    };
+  }
+  bodyBlock(b, AP.first, AP.last, 1, 14, { 3: DATE, 5: USD2, 6: USD2, 7: DATE, 8: USD2, 9: COUNT });
+  for (let r = AP.first; r <= AP.last; r++) {
+    [1, 2, 3, 4, 5, 6].forEach((c) => markInput(b, r, c));
+    b.getCell(r, 3).numFmt = DATE;
+    [5, 6].forEach((c) => { b.getCell(r, c).numFmt = USD2; });
+    [9, 10, 11].forEach((c) => { b.getCell(r, c).alignment = { horizontal: 'center' }; });
+  }
+  b.dataValidations.add(`D${AP.first}:D${AP.last}`, {
+    type: 'list', allowBlank: true,
+    formulae: [`=Settings!$A$${AP.termsFirst}:$A$${AP.termsLast}`],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Unknown terms',
+    error: 'Pick terms from the list, or add them on the Settings sheet first.',
+  });
+  b.autoFilter = { from: { row: AP.head, column: 1 }, to: { row: AP.head, column: 14 } };
+  b.addConditionalFormatting({
+    ref: `M${AP.first}:M${AP.last}`,
+    rules: [
+      { type: 'expression', formulae: [`LEFT(M${AP.first},4)="Same"`], priority: 1,
+        style: { fill: cfFill('FFF6DEDE'), font: { color: { argb: RED }, bold: true } } },
+    ],
+  });
+  b.addConditionalFormatting({
+    ref: `K${AP.first}:K${AP.last}`,
+    rules: [
+      { type: 'cellIs', operator: 'equal', formulae: ['"Overdue"'], priority: 2,
+        style: { font: { color: { argb: RED }, bold: true } } },
+      { type: 'cellIs', operator: 'equal', formulae: ['"Due soon"'], priority: 3,
+        style: { font: { color: { argb: AMBER }, bold: true } } },
+    ],
+  });
+
+  // ---------------- Aging ----------------
+  const ag = wb.addWorksheet('Aging', { properties: { tabColor: { argb: GREEN_DK } } });
+  setup(ag, { widths: [26, 13, 13, 13, 13, 13, 14, 2, 30], landscape: true });
+  titleBlock(ag, 1, 'Accounts Payable Aging', 'Outstanding by vendor and days past due', 9);
+  label(ag, 4, 1, 'As of');
+  calc(ag, 4, 2, ASOF, DATE, { fillArgb: MINT, bold: true });
+
+  const gHead = 6;
+  const gFirst = 7;
+  const gLast = 26;
+  headerRow(ag, gHead, ['Vendor', ...AP_BUCKETS, 'Total']);
+  for (let r = gFirst; r <= gLast; r++) {
+    const v = AP_VENDORS[r - gFirst];
+    if (v) ag.getCell(r, 1).value = v;
+    AP_BUCKETS.forEach((bk, j) => {
+      ag.getCell(r, 2 + j).value = {
+        formula: `IF($A${r}="","",SUMIFS(Bills!${R('H')},Bills!${R('A')},$A${r},Bills!${R('J')},${col(2 + j)}$${gHead}))`,
+      };
+    });
+    ag.getCell(r, 7).value = { formula: `IF($A${r}="","",SUM(B${r}:F${r}))` };
+  }
+  bodyBlock(ag, gFirst, gLast, 1, 7, { 2: USD2, 3: USD2, 4: USD2, 5: USD2, 6: USD2, 7: USD2 });
+  for (let r = gFirst; r <= gLast; r++) markInput(ag, r, 1);
+  const gTot = gLast + 1;
+  ag.getCell(gTot, 1).value = 'Total';
+  for (let c = 2; c <= 7; c++) ag.getCell(gTot, c).value = { formula: `SUM(${col(c)}${gFirst}:${col(c)}${gLast})` };
+  totalRow(ag, gTot, 1, 7, { 2: USD2, 3: USD2, 4: USD2, 5: USD2, 6: USD2, 7: USD2 });
+  ag.getCell(gTot + 1, 1).value = '% of total';
+  for (let c = 2; c <= 7; c++) {
+    calc(ag, gTot + 1, c, `IF($G$${gTot}=0,0,${col(c)}${gTot}/$G$${gTot})`, PCT);
+  }
+  ag.getCell(gTot + 1, 1).font = body();
+  ag.getCell(gTot + 1, 1).border = box;
+  note(ag, gFirst, 9, 'Vendor names must match the Bills sheet exactly.');
+  note(ag, gFirst + 1, 9, 'Add a vendor in any blank row.');
+
+  sectionHeading(ag, gTot + 3, 1, 'Check');
+  label(ag, gTot + 4, 1, 'Outstanding on Bills sheet');
+  calc(ag, gTot + 4, 7, `SUM(Bills!${R('H')})`, USD2);
+  label(ag, gTot + 5, 1, 'Grid total against the bills');
+  check(ag, gTot + 5, 7, `G${gTot}-G${gTot + 4}`);
+  note(ag, gTot + 5, 9, 'Out by means a vendor is missing from the list.');
+
+  // ---------------- Statement check ----------------
+  const sc = wb.addWorksheet('Statement check', { properties: { tabColor: { argb: MINT_PALE } } });
+  setup(sc, { widths: [16, 12, 14, 18, 14, 12, 13, 25, 2, 38, 15], landscape: true, titleRow: AP.stHead });
+  titleBlock(sc, 1, 'Vendor Statement Check', 'Their statement against your register, one vendor at a time', 11);
+  label(sc, AP.stVendor, 1, 'Vendor');
+  label(sc, AP.stDate, 1, 'Statement date');
+  label(sc, AP.stBal, 1, 'Closing balance');
+  inputCell(sc, AP.stVendor, 2, 'Brightline Logistics');
+  inputCell(sc, AP.stDate, 2, 46372, DATE);
+  inputCell(sc, AP.stBal, 2, 4070.5, USD2);
+  [AP.stVendor, AP.stDate, AP.stBal].forEach((r) => {
+    const c = sc.getCell(r, 2);
+    c.font = { name: BODY_FONT, size: 10, bold: true, color: { argb: INPUT } };
+  });
+  sc.dataValidations.add(`B${AP.stVendor}:B${AP.stVendor}`, {
+    type: 'list', allowBlank: true, formulae: [`=Aging!$A$${gFirst}:$A$${gLast}`],
+    showErrorMessage: false,
+  });
+  note(sc, AP.stVendor, 4, 'Pick from the vendor list on the Aging sheet.');
+  note(sc, AP.stBal, 4, 'The balance printed on their statement.');
+
+  headerRow(sc, AP.stHead, ['Invoice no.', 'Date', 'Amount', 'Clean invoice no.',
+    'Your register', 'In your books', 'Difference', 'Result']);
+  const SV = `$B$${AP.stVendor}`;
+  for (let r = AP.stFirst; r <= AP.stLast; r++) {
+    const i = r - AP.stFirst;
+    if (AP_STATEMENT[i]) AP_STATEMENT[i].forEach((v, c) => { sc.getCell(r, c + 1).value = v; });
+    sc.getCell(r, 4).value = {
+      formula: `IF(A${r}="","",SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(UPPER(TRIM(A${r}))," ",""),"-",""),"/",""),"INV",""))`,
+    };
+    sc.getCell(r, 6).value = { formula: `IF(D${r}="","",IF(COUNTIFS(Bills!${R('A')},${SV},Bills!${R('L')},D${r})>0,"Yes","No"))` };
+    sc.getCell(r, 5).value = { formula: `IF(F${r}<>"Yes","",SUMIFS(Bills!${R('H')},Bills!${R('A')},${SV},Bills!${R('L')},D${r}))` };
+    sc.getCell(r, 7).value = { formula: `IF(F${r}<>"Yes","",C${r}-E${r})` };
+    sc.getCell(r, 8).value = {
+      formula: `IF(F${r}="","",IF(F${r}="No","Missing from your books",IF(ROUND(G${r},2)=0,"Matched",IF(ROUND(E${r},2)=0,"You show it paid","Amount differs"))))`,
+    };
+  }
+  bodyBlock(sc, AP.stFirst, AP.stLast, 1, 8, { 2: DATE, 3: USD2, 5: USD2, 7: USD2 });
+  for (let r = AP.stFirst; r <= AP.stLast; r++) {
+    [1, 2, 3].forEach((c) => markInput(sc, r, c));
+    sc.getCell(r, 2).numFmt = DATE;
+    sc.getCell(r, 3).numFmt = USD2;
+    [6, 8].forEach((c) => { sc.getCell(r, c).alignment = { horizontal: 'center' }; });
+  }
+  sc.addConditionalFormatting({
+    ref: `H${AP.stFirst}:H${AP.stLast}`,
+    rules: [
+      { type: 'cellIs', operator: 'equal', formulae: ['"Matched"'], priority: 1,
+        style: { font: { color: { argb: GREEN_DK }, bold: true } } },
+      { type: 'cellIs', operator: 'notEqual', formulae: ['""'], priority: 2,
+        style: { font: { color: { argb: RED }, bold: true } } },
+    ],
+  });
+
+  // Reconciliation block to the right of the lines.
+  const L = 10;
+  const V = 11;
+  const lines = `$C$${AP.stFirst}:$C$${AP.stLast}`;
+  const res = `$H$${AP.stFirst}:$H$${AP.stLast}`;
+  sectionHeading(sc, AP.stHead - 1, L, 'Reconciliation');
+  headerRow(sc, AP.stHead, ['Item', 'Amount'], L);
+  const recon = [
+    ['Balance in your register', `SUMIFS(Bills!${R('H')},Bills!${R('A')},${SV})`],
+    ['Add: on statement, missing from your books', `SUMIFS(${lines},${res},"Missing from your books")`],
+    ['Add: differences on matched invoices', `SUM($G$${AP.stFirst}:$G$${AP.stLast})`],
+    ['Less: open in your books, not on statement', `-SUMIFS(Bills!${R('H')},Bills!${R('N')},"Not on statement")`],
+  ];
+  recon.forEach(([t, f], i) => {
+    const r = AP.stFirst + i;
+    sc.getCell(r, L).value = t;
+    sc.getCell(r, V).value = { formula: f };
+  });
+  bodyBlock(sc, AP.stFirst, AP.stFirst + recon.length - 1, L, V, { [V]: USD2 });
+  const eR = AP.stFirst + recon.length;
+  sc.getCell(eR, L).value = 'Balance per statement lines';
+  sc.getCell(eR, V).value = { formula: `SUM(${col(V)}${AP.stFirst}:${col(V)}${eR - 1})` };
+  totalRow(sc, eR, L, V, { [V]: USD2 });
+  sc.getCell(eR + 1, L).value = 'Closing balance on the statement';
+  calc(sc, eR + 1, V, `$B$${AP.stBal}`, USD2);
+  sc.getCell(eR + 1, L).font = body();
+  sc.getCell(eR + 1, L).border = box;
+  label(sc, eR + 2, L, 'Lines against closing balance');
+  check(sc, eR + 2, V, `${col(V)}${eR}-${col(V)}${eR + 1}`);
+  await save(wb, 'accounts-payable-register.xlsx');
+  setTheme('house');
+}
+
+// ---------------------------------------------------------------
+// 9. Prepaid expense amortization schedule
+// ---------------------------------------------------------------
+
+/** Vendor, description, invoice, paid, amount, service start, months. */
+const PP_ITEMS = [
+  ['Harbor Mutual', 'General liability insurance', 'HM-40021', 46376, 14400.0, 46388, 12],
+  ['Ledgerly', 'Accounting software, annual plan', 'LG-99812', 46320, 5988.0, 46327, 12],
+  ['Keystone Facilities', 'Office rent, first quarter', 'RENT-Q1', 46384, 7500.0, 46388, 3],
+  ['Brightline Service', 'Equipment maintenance contract', 'BS-3307', 46428, 1000.0, 46447, 7],
+  ['Expo Center', 'Trade show booth, April', 'EX-1180', 46402, 3200.0, 46478, 1],
+  ['Hostwell', 'Website hosting, two years', 'HW-5521', 46201, 360.0, 46204, 24],
+];
+
+const PP = { start: 5, head: 7, first: 8, last: 107, months: 12 };
+
+async function prepaidSchedule() {
+  setTheme('house');
+  USD = USD2;
+  const wb = new ExcelJS.Workbook();
+
+  readMe(wb,
+    'A schedule for costs you pay in advance: insurance, annual software, rent paid ahead, maintenance contracts. Each payment sits on the balance sheet as a prepaid asset and is expensed month by month over the period it covers. The schedule works out the monthly charge, spreads it across a 12-month window, and gives you the prepaid balance to agree to your ledger at every month end.',
+    [
+      '#Setting it up',
+      'On the Settings sheet, enter the first month you want the schedule to show. Any date in that month works. The twelve month columns on the Schedule sheet start there.',
+      '#Adding a prepayment',
+      'On the Schedule sheet fill the blue columns: vendor, description, invoice, the date you paid, the amount, the first day of the service period and how many months it covers. The monthly charge, end date and every monthly figure calculate.',
+      '#Rounding',
+      'The monthly charge is rounded to the cent. Whatever rounding is left over goes into the last month, so each item expenses exactly its invoice amount and the balance reaches zero. A $1,000 contract over 7 months expenses $142.86 for six months and $142.84 in the last.',
+      '#Items that started before the window',
+      'If a service period began before the first month shown, the Before column holds what was expensed in those earlier months. The item still shows its correct monthly charge inside the window and its correct balance at the end.',
+      '#Agreeing to the ledger',
+      'The Summary sheet shows, for each month, the expense to post and the prepaid balance at month end. Type your general ledger balance beside each month: the difference column should be zero. A difference usually means a prepayment was coded straight to expense, or an amortization entry was missed.',
+      '#Paid after the service starts',
+      'The balance counts an item from the date you paid it. If you pay in arrears, after the service has begun, the months before payment are really an accrual rather than a prepayment, and the balance for those months goes negative. Use the Accrued expenses template for those.',
+    ]);
+
+  // ---------------- Settings ----------------
+  const st = wb.addWorksheet('Settings', { properties: { tabColor: { argb: MUTED } } });
+  setup(st, { widths: [30, 16, 50] });
+  titleBlock(st, 1, 'Settings', 'Entered once, used across the schedule', 3);
+  headerRow(st, 4, ['Setting', 'Value', 'What it does']);
+  label(st, PP.start, 1, 'First month of the schedule');
+  st.getCell(PP.start, 2).value = 46388;
+  st.getCell(PP.start, 3).value = 'Any date in that month. The twelve month columns start here.';
+  bodyBlock(st, PP.start, PP.start, 1, 3);
+  markInput(st, PP.start, 2);
+  st.getCell(PP.start, 2).numFmt = 'mmm-yy';
+  st.getCell(PP.start, 2).alignment = { horizontal: 'right' };
+  st.getCell(PP.start, 3).font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+
+  // ---------------- Schedule ----------------
+  const ws = wb.addWorksheet('Schedule', { properties: { tabColor: { argb: GREEN } } });
+  const mFirst = 11; // column K
+  const mLast = mFirst + PP.months - 1; // column V
+  const cIn = mLast + 1; // W: expensed in window
+  const cBal = mLast + 2; // X: balance at end of window
+  setup(ws, {
+    widths: [20, 30, 11, 11, 12, 11, 8, 11, 11, 12, ...Array(PP.months).fill(12), 12, 12],
+    freeze: [2, PP.head], landscape: true, titleRow: PP.head,
+  });
+  titleBlock(ws, 1, 'Prepaid Expense Schedule', 'Monthly amortization over a 12-month window', cBal);
+  label(ws, 4, 1, 'Window');
+  const w1 = ws.getCell(4, 2);
+  w1.value = { formula: `EOMONTH(Settings!$B$${PP.start},0)` };
+  w1.numFmt = 'mmm-yy';
+  w1.font = body({ bold: true });
+  w1.fill = fill(MINT);
+  w1.border = box;
+  w1.alignment = { horizontal: 'center' };
+  note(ws, 4, 3, 'Months run from the first month set on the Settings sheet. Month columns show month-end dates.');
+
+  headerRow(ws, PP.head, ['Vendor', 'Description', 'Invoice', 'Paid date', 'Amount', 'Service start',
+    'Months', 'Monthly charge', 'Service end', 'Before window']);
+  for (let m = 0; m < PP.months; m++) {
+    const c = ws.getCell(PP.head, mFirst + m);
+    c.value = { formula: m === 0 ? `EOMONTH(Settings!$B$${PP.start},0)` : `EOMONTH(${col(mFirst + m - 1)}${PP.head},1)` };
+    c.numFmt = 'mmm-yy';
+    c.font = head();
+    c.fill = fill(GREEN);
+    c.border = box;
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+  }
+  [['In window', cIn], ['Balance at end', cBal]].forEach(([t, c]) => {
+    const cell = ws.getCell(PP.head, c);
+    cell.value = t;
+    cell.font = head();
+    cell.fill = fill(GREEN);
+    cell.border = box;
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  });
+
+  const W1 = `$${col(mFirst)}$${PP.head}`;
+  for (let r = PP.first; r <= PP.last; r++) {
+    const i = r - PP.first;
+    if (PP_ITEMS[i]) PP_ITEMS[i].forEach((v, c) => { ws.getCell(r, c + 1).value = v; });
+    ws.getCell(r, 8).value = { formula: `IF(OR(E${r}="",G${r}=""),"",ROUND(E${r}/G${r},2))` };
+    ws.getCell(r, 9).value = { formula: `IF(OR(F${r}="",G${r}=""),"",EOMONTH(F${r},G${r}-1))` };
+    const nb = `MAX(0,MIN(G${r},(YEAR(${W1})-YEAR(F${r}))*12+MONTH(${W1})-MONTH(F${r})))`;
+    ws.getCell(r, 10).value = { formula: `IF(H${r}="","",IF(${nb}=G${r},E${r},H${r}*${nb}))` };
+    for (let m = 0; m < PP.months; m++) {
+      const hc = `${col(mFirst + m)}$${PP.head}`;
+      ws.getCell(r, mFirst + m).value = {
+        formula: `IF($H${r}="","",IF(OR(${hc}<EOMONTH($F${r},0),${hc}>$I${r}),0,IF(${hc}=$I${r},$E${r}-$H${r}*($G${r}-1),$H${r})))`,
+      };
+    }
+    ws.getCell(r, cIn).value = { formula: `IF(H${r}="","",SUM(${col(mFirst)}${r}:${col(mLast)}${r}))` };
+    ws.getCell(r, cBal).value = { formula: `IF(H${r}="","",E${r}-J${r}-${col(cIn)}${r})` };
+  }
+  const fmts = { 4: DATE, 5: USD2, 6: DATE, 7: '0', 8: USD2, 9: DATE, 10: USD2 };
+  for (let c = mFirst; c <= cBal; c++) fmts[c] = USD2;
+  bodyBlock(ws, PP.first, PP.last, 1, cBal, fmts);
+  for (let r = PP.first; r <= PP.last; r++) {
+    [1, 2, 3, 4, 5, 6, 7].forEach((c) => markInput(ws, r, c));
+    ws.getCell(r, 4).numFmt = DATE;
+    ws.getCell(r, 5).numFmt = USD2;
+    ws.getCell(r, 6).numFmt = DATE;
+    ws.getCell(r, 7).numFmt = '0';
+    ws.getCell(r, 7).alignment = { horizontal: 'center' };
+  }
+  ws.dataValidations.add(`G${PP.first}:G${PP.last}`, {
+    type: 'whole', operator: 'between', allowBlank: true, formulae: [1, 120],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Months',
+    error: 'Enter the number of months the payment covers, from 1 to 120.',
+  });
+  const tot = PP.last + 1;
+  ws.getCell(tot, 1).value = 'Total';
+  [5, 10, ...Array.from({ length: PP.months + 2 }, (_, k) => mFirst + k)].forEach((c) => {
+    ws.getCell(tot, c).value = { formula: `SUM(${col(c)}${PP.first}:${col(c)}${PP.last})` };
+  });
+  const tf = { 5: USD2, 10: USD2 };
+  for (let c = mFirst; c <= cBal; c++) tf[c] = USD2;
+  totalRow(ws, tot, 1, cBal, tf);
+
+  // ---------------- Summary ----------------
+  const sm = wb.addWorksheet('Summary', { properties: { tabColor: { argb: MINT_PALE } } });
+  setup(sm, { widths: [12, 17, 16, 16, 14, 2, 44] });
+  titleBlock(sm, 1, 'Prepaid Summary', 'Expense to post and balance to agree each month', 7);
+  sectionHeading(sm, 4, 1, 'By month');
+  headerRow(sm, 5, ['Month', 'Expense to post', 'Prepaid balance', 'Ledger balance', 'Difference']);
+  const S = (c) => `Schedule!$${c}$${PP.first}:$${c}$${PP.last}`;
+  for (let m = 0; m < PP.months; m++) {
+    const r = 6 + m;
+    const mc = col(mFirst + m);
+    sm.getCell(r, 1).value = { formula: `Schedule!${mc}$${PP.head}` };
+    sm.getCell(r, 2).value = { formula: `SUM(Schedule!${mc}$${PP.first}:${mc}$${PP.last})` };
+    sm.getCell(r, 3).value = {
+      formula: `SUMIFS(${S('E')},${S('D')},"<="&A${r})-SUM(${S('J')})-SUM(Schedule!$${col(mFirst)}$${PP.first}:${mc}$${PP.last})`,
+    };
+    sm.getCell(r, 5).value = { formula: `IF(D${r}="","",C${r}-D${r})` };
+  }
+  bodyBlock(sm, 6, 6 + PP.months - 1, 1, 5, { 1: 'mmm-yy', 2: USD2, 3: USD2, 4: USD2, 5: USD2 });
+  for (let m = 0; m < PP.months; m++) {
+    markInput(sm, 6 + m, 4);
+    sm.getCell(6 + m, 4).numFmt = USD2;
+    sm.getCell(6 + m, 1).alignment = { horizontal: 'center' };
+  }
+  const sTot = 6 + PP.months;
+  sm.getCell(sTot, 1).value = 'Total';
+  sm.getCell(sTot, 2).value = { formula: `SUM(B6:B${sTot - 1})` };
+  totalRow(sm, sTot, 1, 5, { 2: USD2 });
+  note(sm, 6, 7, 'Type your general ledger prepaid balance in column D.');
+  note(sm, 7, 7, 'Difference should be zero every month.');
+
+  sectionHeading(sm, sTot + 2, 1, 'Check');
+  label(sm, sTot + 3, 1, 'Expense on Schedule');
+  calc(sm, sTot + 3, 3, `Schedule!${col(cIn)}${tot}`, USD2);
+  label(sm, sTot + 4, 1, 'Summary against Schedule');
+  check(sm, sTot + 4, 3, `B${sTot}-C${sTot + 3}`);
+
+  await save(wb, 'prepaid-expense-schedule.xlsx');
+  setTheme('house');
+}
+
+// ---------------------------------------------------------------
+// 10. Accrued expenses schedule
+// ---------------------------------------------------------------
+
+const AC_ACCOUNTS = [
+  ['6100', 'Utilities'], ['6200', 'Professional fees'], ['6300', 'Freight and delivery'],
+  ['6400', 'Repairs and maintenance'], ['6500', 'Contract labor'], ['6600', 'Rent'],
+  ['6700', 'Telephone and internet'], ['6800', 'Travel'],
+];
+
+const AC_BASIS = ['Estimate', 'Prior invoice', 'Contract', 'Timesheet', 'Goods received, not invoiced'];
+
+/** Period end, vendor, description, account, basis, accrued, invoice amount, invoice no. */
+const AC_LOG = [
+  [46418, 'Metro Power & Light', 'Electricity, January', '6100', 'Estimate', 1850.0, 1912.4, '7730-0127'],
+  [46418, 'Carter & Wells CPA', 'Bookkeeping support, January', '6200', 'Contract', 2400.0, 2400.0, 'CW-1104'],
+  [46418, 'Brightline Logistics', 'Freight on January shipments', '6300', 'Goods received, not invoiced', 3150.0, 3980.0, 'BL-88602'],
+  [46418, 'Cedar Facilities', 'HVAC repair, January 24', '6400', 'Estimate', 600.0, 545.0, 'CF-2290'],
+  [46418, 'Quickstaff', 'Temp labor, week ending January 29', '6500', 'Timesheet', 1680.0, 1680.0, 'QS-7781'],
+  [46446, 'Metro Power & Light', 'Electricity, February', '6100', 'Prior invoice', 1900.0, null, null],
+  [46446, 'Carter & Wells CPA', 'Bookkeeping support, February', '6200', 'Contract', 2400.0, null, null],
+  [46446, 'Brightline Logistics', 'Freight on February shipments', '6300', 'Goods received, not invoiced', 3600.0, null, null],
+  [46446, 'Quickstaff', 'Temp labor, week ending February 26', '6500', 'Timesheet', 1260.0, null, null],
+  [46446, 'Telnet', 'Internet and phones, February', '6700', 'Prior invoice', 289.0, 289.0, 'TN-55120'],
+];
+
+const AC = {
+  month: 5, tolPct: 6, tolAmt: 7, liab: 8, liabName: 9,
+  accHead: 12, accFirst: 13, accLast: 32,
+  head: 6, first: 7, last: 306,
+};
+
+async function accrualsSchedule() {
+  setTheme('house');
+  USD = USD2;
+  const wb = new ExcelJS.Workbook();
+
+  readMe(wb,
+    'A schedule for expenses you have incurred but not yet been billed for at month end: the electricity you have used, the freight on goods already received, the contractor hours already worked. It builds the month-end accrual journal, the reversal for the first day of the next month, and a record of how close each estimate came to the invoice that followed.',
+    [
+      '#Setting it up once',
+      'On the Settings sheet, enter the accrual month, your accrued expenses liability account and your expense accounts. The variance tolerance decides which estimates are flagged for review once the real invoice arrives.',
+      '#Each month end',
+      'On the Accruals sheet, add one row per cost: the period end, vendor, description, expense account, the basis for the amount, and the amount you are accruing. Basis matters. An auditor will ask how each figure was arrived at, and Timesheet or Goods received, not invoiced is a far better answer than Estimate.',
+      '#The journal',
+      'The Journal sheet totals the accruals for the month set on Settings by expense account and credits the liability. Underneath is the reversal, dated the first day of the next month, so that when the invoice is posted in the normal way the expense is not counted twice. Debits must equal credits, and the check cell says so.',
+      '#When the invoice arrives',
+      'Go back to the row and enter the invoice amount and number. The variance against your accrual calculates, and the status changes from Awaiting invoice to Settled, or to Review estimate if the difference is outside both tolerances. A pattern of reviews against one vendor means the basis for that accrual needs changing.',
+      '#Accuracy over time',
+      'The Summary sheet shows each of the last twelve months: what was accrued, what has been invoiced against it, how many accruals are still waiting for an invoice, and the net variance. Accruals still open several months later deserve a look. The invoice may have been posted without reference to the accrual, or the cost may never come.',
+    ]);
+
+  // ---------------- Settings ----------------
+  const st = wb.addWorksheet('Settings', { properties: { tabColor: { argb: MUTED } } });
+  setup(st, { widths: [30, 26, 64] });
+  titleBlock(st, 1, 'Settings', 'Entered once, used on every accrual', 3);
+  headerRow(st, 4, ['Setting', 'Value', 'What it does']);
+  const rows = [
+    [AC.month, 'Accrual month', 46446, 'mmm-yy', 'Any date in the month. The Journal sheet builds the entry for this month.'],
+    [AC.tolPct, 'Variance tolerance (%)', 0.1, '0%', 'Flag a settled accrual only if it is out by more than this percentage'],
+    [AC.tolAmt, 'Variance tolerance (amount)', 250, USD2, 'and also by more than this amount, so small items stay quiet.'],
+    [AC.liab, 'Accrued liability account', '2100', '@', 'The balance sheet account credited by the accrual.'],
+    [AC.liabName, 'Liability account name', 'Accrued expenses', '@', 'Shown on the journal.'],
+  ];
+  rows.forEach(([r, l, v, f, n]) => {
+    label(st, r, 1, l);
+    st.getCell(r, 2).value = v;
+    st.getCell(r, 3).value = n;
+  });
+  bodyBlock(st, AC.month, AC.liabName, 1, 3);
+  rows.forEach(([r, , , f]) => {
+    markInput(st, r, 2);
+    st.getCell(r, 2).numFmt = f;
+    st.getCell(r, 2).alignment = { horizontal: 'right' };
+    st.getCell(r, 3).font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+  });
+
+  sectionHeading(st, AC.accHead - 1, 1, 'Expense accounts');
+  headerRow(st, AC.accHead, ['Account', 'Name', 'Notes']);
+  AC_ACCOUNTS.forEach(([a, n], i) => {
+    st.getCell(AC.accFirst + i, 1).value = a;
+    st.getCell(AC.accFirst + i, 2).value = n;
+  });
+  bodyBlock(st, AC.accFirst, AC.accLast, 1, 3);
+  for (let r = AC.accFirst; r <= AC.accLast; r++) {
+    markInput(st, r, 1); markInput(st, r, 2);
+    st.getCell(r, 1).numFmt = '@';
+    st.getCell(r, 1).alignment = { horizontal: 'left' };
+  }
+  note(st, AC.accFirst, 3, 'Use the account codes from your own chart of accounts.');
+  note(st, AC.accFirst + 1, 3, 'Blank rows are for more accounts.');
+  sectionHeading(st, AC.accLast + 2, 1, 'Basis options');
+  AC_BASIS.forEach((bs, i) => { st.getCell(AC.accLast + 3 + i, 1).value = bs; });
+  bodyBlock(st, AC.accLast + 3, AC.accLast + 2 + AC_BASIS.length, 1, 1);
+  for (let i = 0; i < AC_BASIS.length; i++) markInput(st, AC.accLast + 3 + i, 1);
+
+  const MON = `Settings!$B$${AC.month}`;
+  const TP = `Settings!$B$${AC.tolPct}`;
+  const TA = `Settings!$B$${AC.tolAmt}`;
+
+  // ---------------- Accruals ----------------
+  const ws = wb.addWorksheet('Accruals', { properties: { tabColor: { argb: GREEN } } });
+  setup(ws, {
+    widths: [12, 22, 32, 10, 26, 13, 13, 13, 13, 11, 17],
+    freeze: [2, AC.head], landscape: true, titleRow: AC.head,
+  });
+  titleBlock(ws, 1, 'Accrued Expenses', 'One row per cost incurred but not yet invoiced at month end', 11);
+  note(ws, 4, 1, 'Fill the blue columns at month end. Add the invoice amount and number when the bill arrives.');
+  headerRow(ws, AC.head, ['Period end', 'Vendor', 'Description', 'Account', 'Basis', 'Accrued',
+    'Invoice amount', 'Invoice no.', 'Variance', 'Variance %', 'Status']);
+  for (let r = AC.first; r <= AC.last; r++) {
+    const i = r - AC.first;
+    if (AC_LOG[i]) AC_LOG[i].forEach((v, c) => { if (v !== null) ws.getCell(r, c + 1).value = v; });
+    ws.getCell(r, 9).value = { formula: `IF(OR(F${r}="",G${r}=""),"",G${r}-F${r})` };
+    ws.getCell(r, 10).value = { formula: `IF(OR(I${r}="",N(F${r})=0),"",I${r}/F${r})` };
+    ws.getCell(r, 11).value = {
+      formula: `IF(B${r}="","",IF(G${r}="","Awaiting invoice",IF(AND(ABS(I${r})>${TA},ABS(J${r})>${TP}),"Review estimate","Settled")))`,
+    };
+  }
+  bodyBlock(ws, AC.first, AC.last, 1, 11, { 1: DATE, 6: USD2, 7: USD2, 9: USD2, 10: PCT });
+  for (let r = AC.first; r <= AC.last; r++) {
+    [1, 2, 3, 4, 5, 6, 7, 8].forEach((c) => markInput(ws, r, c));
+    ws.getCell(r, 1).numFmt = DATE;
+    ws.getCell(r, 4).numFmt = '@';
+    ws.getCell(r, 4).alignment = { horizontal: 'center' };
+    [6, 7].forEach((c) => { ws.getCell(r, c).numFmt = USD2; });
+    [10, 11].forEach((c) => { ws.getCell(r, c).alignment = { horizontal: 'center' }; });
+  }
+  ws.dataValidations.add(`D${AC.first}:D${AC.last}`, {
+    type: 'list', allowBlank: true, formulae: [`=Settings!$A$${AC.accFirst}:$A$${AC.accLast}`],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Unknown account',
+    error: 'Pick an account from the list, or add it on the Settings sheet first.',
+  });
+  ws.dataValidations.add(`E${AC.first}:E${AC.last}`, {
+    type: 'list', allowBlank: true,
+    formulae: [`=Settings!$A$${AC.accLast + 3}:$A$${AC.accLast + 2 + AC_BASIS.length}`],
+    showErrorMessage: false,
+  });
+  ws.autoFilter = { from: { row: AC.head, column: 1 }, to: { row: AC.head, column: 11 } };
+  ws.addConditionalFormatting({
+    ref: `K${AC.first}:K${AC.last}`,
+    rules: [
+      { type: 'cellIs', operator: 'equal', formulae: ['"Review estimate"'], priority: 1,
+        style: { fill: cfFill('FFF6DEDE'), font: { color: { argb: RED }, bold: true } } },
+      { type: 'cellIs', operator: 'equal', formulae: ['"Awaiting invoice"'], priority: 2,
+        style: { font: { color: { argb: AMBER }, bold: true } } },
+      { type: 'cellIs', operator: 'equal', formulae: ['"Settled"'], priority: 3,
+        style: { font: { color: { argb: GREEN_DK }, bold: true } } },
+    ],
+  });
+
+  // ---------------- Journal ----------------
+  const A = (c) => `Accruals!$${c}$${AC.first}:$${c}$${AC.last}`;
+  const inMonth = (m) => `${A('A')},">="&EOMONTH(${m},-1)+1,${A('A')},"<="&EOMONTH(${m},0)`;
+  const jn = wb.addWorksheet('Journal', { properties: { tabColor: { argb: GREEN_DK } } });
+  setup(jn, { widths: [12, 11, 28, 14, 14, 2, 40] });
+  titleBlock(jn, 1, 'Accrual Journal', 'Month-end entry and its reversal', 7);
+  label(jn, 4, 1, 'Month');
+  calc(jn, 4, 2, `EOMONTH(${MON},0)`, 'mmm-yy', { fillArgb: MINT, bold: true, align: 'center' });
+  note(jn, 4, 3, 'Change the month on the Settings sheet.');
+
+  const block = (top, title, dateF, reverse) => {
+    sectionHeading(jn, top, 1, title);
+    headerRow(jn, top + 1, ['Date', 'Account', 'Name', 'Debit', 'Credit']);
+    const first = top + 2;
+    const n = AC.accLast - AC.accFirst + 1;
+    for (let i = 0; i < n; i++) {
+      const r = first + i;
+      const sr = AC.accFirst + i;
+      const amt = `IF(Settings!$A$${sr}="",0,SUMIFS(${A('F')},${inMonth('$B$4')},${A('D')},Settings!$A$${sr}))`;
+      jn.getCell(r, 1).value = { formula: `IF(${amt}=0,"",${dateF})` };
+      jn.getCell(r, 2).value = { formula: `IF(${amt}=0,"",Settings!$A$${sr})` };
+      jn.getCell(r, 3).value = { formula: `IF(${amt}=0,"",Settings!$B$${sr})` };
+      jn.getCell(r, reverse ? 5 : 4).value = { formula: `IF(${amt}=0,"",${amt})` };
+    }
+    const lr = first + n;
+    jn.getCell(lr, 1).value = { formula: dateF };
+    jn.getCell(lr, 2).value = { formula: `Settings!$B$${AC.liab}` };
+    jn.getCell(lr, 3).value = { formula: `Settings!$B$${AC.liabName}` };
+    jn.getCell(lr, reverse ? 4 : 5).value = { formula: `SUM(${reverse ? 'E' : 'D'}${first}:${reverse ? 'E' : 'D'}${lr - 1})` };
+    bodyBlock(jn, first, lr, 1, 5, { 1: DATE, 4: USD2, 5: USD2 });
+    for (let r = first; r <= lr; r++) jn.getCell(r, 2).alignment = { horizontal: 'center' };
+    const tr = lr + 1;
+    jn.getCell(tr, 3).value = 'Total';
+    jn.getCell(tr, 4).value = { formula: `SUM(D${first}:D${lr})` };
+    jn.getCell(tr, 5).value = { formula: `SUM(E${first}:E${lr})` };
+    totalRow(jn, tr, 1, 5, { 4: USD2, 5: USD2 });
+    label(jn, tr + 1, 3, 'Debits against credits');
+    jn.getCell(tr + 1, 3).alignment = { horizontal: 'right' };
+    check(jn, tr + 1, 4, `D${tr}-E${tr}`);
+    return tr + 1;
+  };
+  const end1 = block(6, 'Accrual at month end', '$B$4', false);
+  note(jn, 8, 7, 'Debit each expense account, credit the liability.');
+  const end2 = block(end1 + 2, 'Reversal on the first day of next month', '$B$4+1', true);
+  note(jn, end1 + 4, 7, 'Reverses the accrual so the invoice is not counted twice.');
+
+  // ---------------- Summary ----------------
+  const sm = wb.addWorksheet('Summary', { properties: { tabColor: { argb: MINT_PALE } } });
+  setup(sm, { widths: [12, 14, 14, 12, 14, 14, 2, 40] });
+  titleBlock(sm, 1, 'Accruals Summary', 'Twelve months to the accrual month', 8);
+  headerRow(sm, 5, ['Month', 'Accrued', 'Invoiced', 'Awaiting invoice', 'Net variance', 'Accuracy']);
+  for (let m = 0; m < 12; m++) {
+    const r = 6 + m;
+    sm.getCell(r, 1).value = { formula: `EOMONTH(${MON},${m - 11})` };
+    sm.getCell(r, 2).value = { formula: `SUMIFS(${A('F')},${inMonth(`A${r}`)})` };
+    sm.getCell(r, 3).value = { formula: `SUMIFS(${A('G')},${inMonth(`A${r}`)})` };
+    sm.getCell(r, 4).value = { formula: `COUNTIFS(${inMonth(`A${r}`)},${A('K')},"Awaiting invoice")` };
+    sm.getCell(r, 5).value = { formula: `SUMIFS(${A('I')},${inMonth(`A${r}`)})` };
+    sm.getCell(r, 6).value = {
+      formula: `IFERROR(1-ABS(E${r})/SUMIFS(${A('F')},${inMonth(`A${r}`)},${A('G')},"<>"),"")`,
+    };
+  }
+  bodyBlock(sm, 6, 17, 1, 6, { 1: 'mmm-yy', 2: USD2, 3: USD2, 4: COUNT, 5: USD2, 6: PCT });
+  for (let r = 6; r <= 17; r++) [1, 4, 6].forEach((c) => { sm.getCell(r, c).alignment = { horizontal: 'center' }; });
+  sm.getCell(18, 1).value = 'Total';
+  [2, 3, 4, 5].forEach((c) => { sm.getCell(18, c).value = { formula: `SUM(${col(c)}6:${col(c)}17)` }; });
+  totalRow(sm, 18, 1, 6, { 2: USD2, 3: USD2, 4: COUNT, 5: USD2 });
+  note(sm, 6, 8, 'Accuracy compares settled accruals with their invoices.');
+  note(sm, 7, 8, '100% means the estimates matched the invoices exactly.');
+
+  sectionHeading(sm, 20, 1, 'Check');
+  label(sm, 21, 1, 'Accrued this month on the Journal');
+  calc(sm, 21, 5, `Journal!D${end1 - 1}`, USD2);
+  label(sm, 22, 1, 'Summary against the Journal');
+  check(sm, 22, 5, `B17-E21`);
+
+  await save(wb, 'accrued-expenses-schedule.xlsx');
+  setTheme('house');
+}
+
+// ---------------------------------------------------------------
+// 11. Audit sample selector: key items plus a repeatable random sample
+// ---------------------------------------------------------------
+
+const AS = {
+  size: 5, threshold: 6, seed: 7, name: 8,
+  head: 6, first: 7, last: 2006,
+  keyMax: 50, randMax: 100,
+};
+
+/** A deterministic population so the sample in the file matches the article. */
+function samplePopulation() {
+  const vendors = ['Northaero Supplies', 'Brightline Logistics', 'Cedar Office Supply', 'Metro Power & Light',
+    'Delta Castings', 'Keystone Facilities', 'Quickstaff', 'Harbor Mutual', 'Telnet', 'Westmoor Fabrication'];
+  const rows = [];
+  let x = 12345;
+  const rnd = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
+  for (let i = 0; i < 240; i++) {
+    const v = vendors[Math.floor(rnd() * vendors.length)];
+    const big = rnd() < 0.04;
+    const amt = Math.round((big ? 10000 + rnd() * 25000 : 40 + rnd() * 6000) * 100) / 100;
+    rows.push([`PV-${String(30001 + i)}`, 46023 + Math.floor(i * 0.75), `Payment to ${v}`, amt]);
+  }
+  return rows;
+}
+
+async function auditSample() {
+  setTheme('house');
+  USD = USD2;
+  const wb = new ExcelJS.Workbook();
+  const POP = samplePopulation();
+
+  readMe(wb,
+    'Selects an audit sample from any list of transactions: payments, invoices, journal entries, expense claims. Every item at or above a threshold you set is selected as a key item and tested in full. From everything below it, the workbook draws a random sample of the size you choose. The selection is random but repeatable: the same seed always gives the same sample, so a reviewer can reproduce it.',
+    [
+      '#Setting it up',
+      'On the Settings sheet enter the sample size, the key item threshold and a seed. The seed is any whole number. Write it in your working papers, because it is what makes the sample reproducible.',
+      '#Loading the population',
+      'Paste the population into the blue columns of the Population sheet: reference, date, description and amount, one transaction per row, up to 2,000 rows. Check the population total against the ledger before you select anything. A sample drawn from an incomplete list tells you nothing about the items that were left out.',
+      '#How the selection works',
+      'Each item below the threshold gets a random number calculated from its position and the seed. Items are ranked by that number, and the lowest ranks up to the sample size are selected. Excel\'s RAND function would recalculate every time the file changed, and the sample would move after you had started testing. This formula does not change unless the seed, the threshold or the list changes.',
+      '#Testing',
+      'The Key items and Random sample sheets list the selected transactions. Record the attribute tested, the result and whether it is an exception. The Summary sheet shows population coverage and counts the exceptions.',
+      '#Sample size',
+      'This workbook selects a sample. It does not decide how large the sample should be. Size depends on your risk assessment and your firm\'s methodology, so set it from those.',
+    ]);
+
+  // ---------------- Settings ----------------
+  const st = wb.addWorksheet('Settings', { properties: { tabColor: { argb: MUTED } } });
+  setup(st, { widths: [30, 32, 52] });
+  titleBlock(st, 1, 'Settings', 'Record these in your working papers', 3);
+  headerRow(st, 4, ['Setting', 'Value', 'What it does']);
+  const rows = [
+    [AS.size, 'Random sample size', 25, '0', `Items drawn from below the threshold, 1 to ${AS.randMax}.`],
+    [AS.threshold, 'Key item threshold', 10000, USD2, 'Items at or above this amount are all selected.'],
+    [AS.seed, 'Seed', 2027, '0', 'Any whole number. The same seed always gives the same sample.'],
+    [AS.name, 'Population', 'Vendor payments, Jan to Jun 2026', '@', 'A description for the working papers.'],
+  ];
+  rows.forEach(([r, l, v, f, n]) => { label(st, r, 1, l); st.getCell(r, 2).value = v; st.getCell(r, 3).value = n; });
+  bodyBlock(st, AS.size, AS.name, 1, 3);
+  rows.forEach(([r, , , f]) => {
+    markInput(st, r, 2);
+    st.getCell(r, 2).numFmt = f;
+    st.getCell(r, 2).alignment = { horizontal: r === AS.name ? 'left' : 'right' };
+    st.getCell(r, 3).font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+  });
+  st.dataValidations.add(`B${AS.size}:B${AS.size}`, {
+    type: 'whole', operator: 'between', allowBlank: false, formulae: [1, AS.randMax],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Sample size',
+    error: `Enter a whole number from 1 to ${AS.randMax}.`,
+  });
+  st.dataValidations.add(`B${AS.seed}:B${AS.seed}`, {
+    type: 'whole', operator: 'between', allowBlank: false, formulae: [1, 999999],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Seed',
+    error: 'Enter a whole number from 1 to 999,999.',
+  });
+  const SIZE = `Settings!$B$${AS.size}`;
+  const THR = `Settings!$B$${AS.threshold}`;
+  const SEED = `Settings!$B$${AS.seed}`;
+
+  // ---------------- Population ----------------
+  const pw = wb.addWorksheet('Population', { properties: { tabColor: { argb: GREEN } } });
+  setup(pw, { widths: [13, 11, 32, 14, 9, 10, 10, 12, 10, 13], freeze: [1, AS.head], titleRow: AS.head });
+  titleBlock(pw, 1, 'Population', 'Paste one transaction per row in the blue columns', 10);
+  label(pw, 4, 1, 'Items');
+  calc(pw, 4, 2, `COUNTA($A$${AS.first}:$A$${AS.last})`, COUNT, { fillArgb: MINT, bold: true });
+  label(pw, 4, 3, 'Total amount');
+  pw.getCell(4, 3).alignment = { horizontal: 'right' };
+  calc(pw, 4, 4, `SUM($D$${AS.first}:$D$${AS.last})`, USD2, { fillArgb: MINT, bold: true });
+  note(pw, 4, 5, 'Agree this total to the ledger first.');
+  headerRow(pw, AS.head, ['Reference', 'Date', 'Description', 'Amount', 'Item no.', 'Key item',
+    'Key no.', 'Random no.', 'Rank', 'Selected']);
+  const P = (c) => `$${c}$${AS.first}:$${c}$${AS.last}`;
+  for (let r = AS.first; r <= AS.last; r++) {
+    const i = r - AS.first;
+    if (POP[i]) POP[i].forEach((v, c) => { pw.getCell(r, c + 1).value = v; });
+    pw.getCell(r, 5).value = { formula: `IF(A${r}="","",COUNTA($A$${AS.first}:A${r}))` };
+    pw.getCell(r, 6).value = { formula: `IF(A${r}="","",IF(ABS(D${r})>=${THR},"Yes","No"))` };
+    pw.getCell(r, 7).value = { formula: `IF(F${r}<>"Yes","",COUNTIF($F$${AS.first}:F${r},"Yes"))` };
+    pw.getCell(r, 8).value = { formula: `IF(F${r}<>"No","",MOD(SIN(E${r}*12.9898+${SEED}*78.233)*43758.5453,1))` };
+    pw.getCell(r, 9).value = { formula: `IF(H${r}="","",COUNTIF(${P('H')},"<"&H${r})+1)` };
+    pw.getCell(r, 10).value = { formula: `IF(A${r}="","",IF(F${r}="Yes","Key item",IF(I${r}<=${SIZE},"Random","")))` };
+  }
+  bodyBlock(pw, AS.first, AS.last, 1, 10, { 2: DATE, 4: USD2, 5: COUNT, 7: COUNT, 8: '0.0000', 9: COUNT });
+  for (let r = AS.first; r <= AS.last; r++) {
+    [1, 2, 3, 4].forEach((c) => markInput(pw, r, c));
+    pw.getCell(r, 2).numFmt = DATE;
+    pw.getCell(r, 4).numFmt = USD2;
+    [5, 6, 7, 8, 9, 10].forEach((c) => { pw.getCell(r, c).alignment = { horizontal: 'center' }; });
+  }
+  pw.autoFilter = { from: { row: AS.head, column: 1 }, to: { row: AS.head, column: 10 } };
+  pw.addConditionalFormatting({
+    ref: `J${AS.first}:J${AS.last}`,
+    rules: [
+      { type: 'cellIs', operator: 'equal', formulae: ['"Key item"'], priority: 1,
+        style: { fill: cfFill(MINT), font: { color: { argb: GREEN_DK }, bold: true } } },
+      { type: 'cellIs', operator: 'equal', formulae: ['"Random"'], priority: 2,
+        style: { font: { color: { argb: GREEN_DK }, bold: true } } },
+    ],
+  });
+
+  // ---------------- Selection sheets ----------------
+  const pick = (title, sheet, subtitle, n, matchCol, guard, tab) => {
+    const ws = wb.addWorksheet(sheet, { properties: { tabColor: { argb: tab } } });
+    setup(ws, { widths: [6, 13, 11, 30, 14, 24, 12, 11], freeze: [0, 4], landscape: true, titleRow: 4 });
+    titleBlock(ws, 1, title, subtitle, 8);
+    headerRow(ws, 4, ['No.', 'Reference', 'Date', 'Description', 'Amount', 'Attribute tested', 'Result', 'Exception']);
+    for (let k = 1; k <= n; k++) {
+      const r = 4 + k;
+      const pos = `MATCH(${k},Population!${P(matchCol)},0)`;
+      const g = guard(k);
+      ws.getCell(r, 1).value = { formula: `IF(${g},${k},"")` };
+      [['A', 2], ['B', 3], ['C', 4], ['D', 5]].forEach(([pc, c]) => {
+        ws.getCell(r, c).value = { formula: `IF(${g},IFERROR(INDEX(Population!${P(pc)},${pos}),""),"")` };
+      });
+    }
+    bodyBlock(ws, 5, 4 + n, 1, 8, { 3: DATE, 5: USD2 });
+    for (let r = 5; r <= 4 + n; r++) {
+      [6, 7, 8].forEach((c) => markInput(ws, r, c));
+      ws.getCell(r, 1).alignment = { horizontal: 'center' };
+      ws.getCell(r, 8).alignment = { horizontal: 'center' };
+    }
+    ws.dataValidations.add(`H5:H${4 + n}`, {
+      type: 'list', allowBlank: true, formulae: ['"Yes,No"'],
+      showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Exception', error: 'Enter Yes or No.',
+    });
+    ws.addConditionalFormatting({
+      ref: `H5:H${4 + n}`,
+      rules: [{ type: 'cellIs', operator: 'equal', formulae: ['"Yes"'], priority: 1,
+        style: { fill: cfFill('FFF6DEDE'), font: { color: { argb: RED }, bold: true } } }],
+    });
+    return ws;
+  };
+  pick('Key Items', 'Key items', 'Every item at or above the threshold, tested in full', AS.keyMax, 'G',
+    (k) => `${k}<=COUNTIF(Population!${P('F')},"Yes")`, GREEN_DK);
+  pick('Random Sample', 'Random sample', 'Drawn from items below the threshold', AS.randMax, 'I',
+    (k) => `${k}<=MIN(${SIZE},COUNTIF(Population!${P('F')},"No"))`, GREEN_DK);
+
+  // ---------------- Summary ----------------
+  const sm = wb.addWorksheet('Summary', { properties: { tabColor: { argb: MINT_PALE } } });
+  setup(sm, { widths: [30, 12, 16, 12, 2, 40] });
+  titleBlock(sm, 1, 'Sample Summary', 'Coverage and exceptions for the working papers', 6);
+  label(sm, 4, 1, 'Population');
+  sm.getCell(4, 2).value = { formula: `Settings!$B$${AS.name}` };
+  sm.getCell(4, 2).font = body();
+  headerRow(sm, 6, ['', 'Items', 'Amount', '% of value']);
+  const lines = [
+    ['Population', `COUNTA(Population!${P('A')})`, `SUM(Population!${P('D')})`],
+    ['Key items, tested in full', `COUNTIF(Population!${P('J')},"Key item")`, `SUMIFS(Population!${P('D')},Population!${P('J')},"Key item")`],
+    ['Random sample', `COUNTIF(Population!${P('J')},"Random")`, `SUMIFS(Population!${P('D')},Population!${P('J')},"Random")`],
+    ['Not selected', `B7-B8-B9`, `C7-C8-C9`],
+  ];
+  lines.forEach(([t, f1, f2], i) => {
+    const r = 7 + i;
+    sm.getCell(r, 1).value = t;
+    sm.getCell(r, 2).value = { formula: f1 };
+    sm.getCell(r, 3).value = { formula: f2 };
+    sm.getCell(r, 4).value = { formula: `IF($C$7=0,0,C${r}/$C$7)` };
+  });
+  bodyBlock(sm, 7, 10, 1, 4, { 2: COUNT, 3: USD2, 4: PCT });
+  sm.getCell(11, 1).value = 'Value tested';
+  sm.getCell(11, 2).value = { formula: 'B8+B9' };
+  sm.getCell(11, 3).value = { formula: 'C8+C9' };
+  sm.getCell(11, 4).value = { formula: 'IF($C$7=0,0,C11/$C$7)' };
+  totalRow(sm, 11, 1, 4, { 2: COUNT, 3: USD2, 4: PCT });
+
+  sectionHeading(sm, 13, 1, 'Exceptions found');
+  headerRow(sm, 14, ['', 'Tested', 'Exceptions', 'Rate']);
+  [['Key items', "'Key items'"], ['Random sample', "'Random sample'"]].forEach(([t, s], i) => {
+    const r = 15 + i;
+    sm.getCell(r, 1).value = t;
+    sm.getCell(r, 2).value = { formula: `COUNTIFS(${s}!$H$5:$H$${4 + AS.randMax},"Yes")+COUNTIFS(${s}!$H$5:$H$${4 + AS.randMax},"No")` };
+    sm.getCell(r, 3).value = { formula: `COUNTIFS(${s}!$H$5:$H$${4 + AS.randMax},"Yes")` };
+    sm.getCell(r, 4).value = { formula: `IF(B${r}=0,"",C${r}/B${r})` };
+  });
+  bodyBlock(sm, 15, 16, 1, 4, { 2: COUNT, 3: COUNT, 4: PCT });
+  note(sm, 15, 6, 'Tested counts rows marked Yes or No in the Exception column.');
+
+  sectionHeading(sm, 18, 1, 'Selection record');
+  [['Seed', `${SEED}`, '0'], ['Key item threshold', `${THR}`, USD2], ['Random sample size', `${SIZE}`, '0']].forEach(([t, f, fmt], i) => {
+    sm.getCell(19 + i, 1).value = t;
+    sm.getCell(19 + i, 3).value = { formula: f };
+    sm.getCell(19 + i, 3).numFmt = fmt;
+  });
+  bodyBlock(sm, 19, 21, 1, 3);
+  [['0', 19], [USD2, 20], ['0', 21]].forEach(([f, r]) => { sm.getCell(r, 3).numFmt = f; });
+  label(sm, 22, 1, 'Sheets against the selection');
+  check(sm, 22, 3, `(COUNT('Key items'!$A$5:$A$${4 + AS.keyMax})+COUNT('Random sample'!$A$5:$A$${4 + AS.randMax}))-B11`);
+
+  await save(wb, 'audit-sample-selector.xlsx');
+  setTheme('house');
+}
+
+// ---------------------------------------------------------------
+
+const BUILDERS = {
+  'monthly-budget-planner': () => budgetPlanner(),
+  'invoice-template': () => invoice(),
+  'project-tracker-gantt': () => projectTracker(),
+  'attendance-tracker': () => attendance(),
+  'personal-budget-planner': () => personalBudgetPlanner(),
+  'debt-payoff-calculator': () => debtPayoff(),
+  'purchase-order': () => purchaseOrder(),
+  'accounts-payable-register': () => apRegister(),
+  'prepaid-expense-schedule': () => prepaidSchedule(),
+  'accrued-expenses-schedule': () => accrualsSchedule(),
+  'audit-sample-selector': () => auditSample(),
+};
+
+/**
+ * With no arguments every template is rebuilt. Name one or more templates to
+ * rebuild only those, so adding a workbook does not rewrite the others:
+ *   node scripts/build-templates.js audit-sample-selector
+ */
 async function main() {
   if (!fs.existsSync(OUT)) fs.mkdirSync(OUT, { recursive: true });
+  const wanted = process.argv.slice(2);
+  for (const w of wanted) if (!BUILDERS[w]) throw new Error(`Unknown template: ${w}`);
   console.log('Building templates:');
-  await budgetPlanner();
-  await invoice();
-  await projectTracker();
-  await attendance();
-  await personalBudgetPlanner();
-  await debtPayoff();
-  await purchaseOrder();
+  for (const [name, build] of Object.entries(BUILDERS)) {
+    if (wanted.length && !wanted.includes(name)) continue;
+    await build();
+  }
   console.log("Done.");
 }
 

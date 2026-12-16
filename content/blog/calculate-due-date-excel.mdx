@@ -1,0 +1,141 @@
+---
+slug: calculate-due-date-excel
+title: How to calculate a due date in Excel (net 30, EOM and more)
+category: Accounting
+summary: Net 30 is one addition. End-of-month terms, due dates that fall on a weekend and early payment discounts each need a different formula, and one of them changes the date by a month.
+description: Calculate invoice due dates in Excel for net 30 and net 60, end-of-month terms with EOMONTH, weekend and holiday dates with WORKDAY, and 2/10 net 30.
+updated: 2027-01-26
+publish: 2027-01-26
+readingTime: 7
+template: invoice-template
+related: [EOMONTH, NETWORKDAYS, WEEKDAY, VLOOKUP]
+---
+
+A due date looks like the simplest calculation in accounting: the invoice date plus the number of days the customer has to pay. For "Net 30" it is exactly that. But invoices also say "Net 30 EOM", "due within 10 business days" and "2/10 net 30", and each of those needs a different formula. Get the wrong one and the date can move by a month.
+
+Every example below uses an invoice dated **January 8, 2026** in cell `A2`.
+
+## Net 30, net 60 and other day counts
+
+Excel stores a date as a whole number of days, so adding days is plain addition:
+
+<Formula>=A2+30</Formula>
+
+That gives **February 7, 2026**. Net 60 is `=A2+60`, and so on.
+
+If you have many invoices on different terms, keep the number of days in its own column, or in one settings cell if every invoice uses the same terms, and point the formula at it rather than typing 30 into every row:
+
+<Formula>=A2+$B$1</Formula>
+
+If your terms are written as words, such as "Net 30" and "Due on receipt", a small lookup table converts them. The [accounts payable aging guide](/blog/accounts-payable-aging-report-excel/) shows that table with [VLOOKUP](/formulas/vlookup/).
+
+<Callout type="warning" title="If the answer is a number like 46060">
+The formula is fine. The cell is formatted as a number instead of a date. Select it and choose Short Date from the number format list on the Home tab. If the result is `#VALUE!` instead, the invoice date is probably stored as text, and [why Excel dates stop working](/blog/excel-dates-not-working/) explains how to fix it.
+</Callout>
+
+## Net 30 EOM: end-of-month terms
+
+"EOM" means the count starts from the end of the month the invoice is dated in, not from the invoice date itself. Suppliers use it so that every invoice in a month falls due on the same day.
+
+[EOMONTH](/formulas/eomonth/) returns the last day of a month. With `0` as the second argument, it is the month of the date you give it:
+
+<Formula>=EOMONTH(A2,0)+30</Formula>
+
+January 31 plus 30 days is **March 2, 2026**. That is 23 days later than plain net 30.
+
+Some suppliers mean something slightly different by the same words: due at the end of the following month. That is:
+
+<Formula>=EOMONTH(A2,1)</Formula>
+
+which gives **February 28, 2026**. Two readings of the same terms, two dates two days apart. If the contract or the invoice does not spell it out, ask. It is a short email and it saves an argument over a late payment fee.
+
+## Due in months rather than days
+
+Some agreements give a number of months: "payable one month from the invoice date". Adding 30 days is not the same thing, because months have different lengths. Use `EDATE`, which moves a date forward by whole months:
+
+<Formula>=EDATE(A2,1)</Formula>
+
+January 8 becomes February 8. `EDATE` also handles month ends sensibly: one month after January 31 is February 28, because February has no 31st.
+
+## When the due date falls on a weekend
+
+January 8, 2026 plus 30 days is February 7, 2026, which is a Saturday. Nobody's bank processes a payment that day, so most businesses treat it as due on the next working day.
+
+`WORKDAY` adds working days to a date, skipping Saturdays and Sundays. Step back one day and then forward one working day:
+
+<Formula>=WORKDAY(A2+30-1,1)</Formula>
+
+If `A2+30` is already a weekday, stepping back one day and forward one working day returns the same date. If it is a Saturday or a Sunday, the result moves to the Monday, here **February 9, 2026**.
+
+Some businesses prefer the opposite, paying on the Friday before rather than the Monday after. Step forward one day and back one working day:
+
+<Formula>=WORKDAY(A2+30+1,-1)</Formula>
+
+which gives **February 6, 2026**.
+
+### Public holidays
+
+`WORKDAY` takes an optional list of holidays as a third argument. Keep the dates in a range, say `Holidays!$A$2:$A$15`, and add it:
+
+<Formula>=WORKDAY(A2+30-1,1,Holidays!$A$2:$A$15)</Formula>
+
+An invoice dated April 25, 2026 on net 30 terms is due May 25, 2026, which is Memorial Day in the US. With the holiday in the list the formula returns Tuesday, May 26. Without it, Monday the 25th.
+
+<Callout type="warning" title="Holidays must be real dates">
+If the holiday list holds text that only looks like dates, `WORKDAY` ignores it without any error. Check that each holiday cell is right-aligned or changes when you apply a different date format.
+</Callout>
+
+## Due within a number of business days
+
+"Payable within 10 business days" counts working days from the start, so use `WORKDAY` directly:
+
+<Formula>=WORKDAY(A2,10,Holidays!$A$2:$A$15)</Formula>
+
+From Monday, March 2, 2026, ten business days with no holidays in between is Monday, March 16.
+
+## How many days until it is due
+
+Subtract today's date:
+
+<Formula>=D2-TODAY()</Formula>
+
+A positive number is days remaining, zero is due today, and a negative number is days overdue. Format the cell as a number, not a date, or Excel will show you something like January 6, 1900.
+
+For working days remaining, [NETWORKDAYS](/formulas/networkdays/) counts the weekdays between two dates, including both ends:
+
+<Formula>=NETWORKDAYS(TODAY(),D2,Holidays!$A$2:$A$15)</Formula>
+
+## Early payment discounts: 2/10 net 30
+
+"2/10 net 30" means the customer can take a 2% discount by paying within 10 days. Otherwise the full amount is due in 30. That gives you two dates and two amounts. For a $5,000.00 invoice dated January 8:
+
+| | Formula | Result |
+|---|---|---|
+| Discount date | `=A2+10` | 2026-01-18 |
+| Amount if paid by then | `=C2*(1-2%)` | $4,900.00 |
+| Full due date | `=A2+30` | 2026-02-07 |
+| Amount after the discount date | `=C2` | $5,000.00 |
+
+The discount looks small, but it is worth working out what skipping it costs. Holding on to $4,900.00 for 20 more days costs $100.00. As an annual rate:
+
+<Formula>=(2%/(1-2%))*(365/(30-10))</Formula>
+
+That is **37.2%** a year. Unless your business is paying more than that to borrow, taking the discount is the better use of the cash. It is one of the few places in accounts payable where paying early makes money.
+
+## Which formula to use
+
+| Terms say | Formula |
+|---|---|
+| Net 30 | `=A2+30` |
+| Net 30 EOM | `=EOMONTH(A2,0)+30` |
+| End of following month | `=EOMONTH(A2,1)` |
+| One month from invoice | `=EDATE(A2,1)` |
+| Net 30, next working day | `=WORKDAY(A2+30-1,1,Holidays)` |
+| 10 business days | `=WORKDAY(A2,10,Holidays)` |
+| 2/10 net 30 discount date | `=A2+10` |
+
+## Use the template
+
+The free Invoice template calculates the due date for you. Set your payment terms in days once on the Settings sheet and every invoice shows the due date next to the invoice date, using the plain net terms formula from the top of this guide. Its sample invoice is dated January 8, 2026 on 30-day terms, so you can check the February 7 date yourself.
+
+If your terms are end of month, change the due date cell to the `EOMONTH` version above. If you want weekend dates moved, wrap it in `WORKDAY`. The rest of the invoice works the same way.

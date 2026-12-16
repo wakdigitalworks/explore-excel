@@ -1,0 +1,145 @@
+---
+slug: find-duplicate-payments-excel
+title: How to find duplicate invoices and payments in Excel
+category: Accounting
+summary: Real duplicate payments almost never match exactly. Clean the invoice number first, then run three checks that catch the ones a plain COUNTIF misses.
+description: Find duplicate invoices and payments in Excel. Clean invoice numbers, then flag the same invoice twice, the same number at two vendors and repeat amounts.
+updated: 2027-01-19
+publish: 2027-01-19
+readingTime: 8
+template: accounts-payable-register
+related: [COUNTIFS, SUBSTITUTE, TRIM, IF]
+---
+
+Paying the same invoice twice is one of the most common and most avoidable losses in accounts payable. Vendors rarely send the money back on their own, and by the time anyone notices, the second payment is months old.
+
+The trouble is that a duplicate almost never looks like a duplicate. The invoice that was paid twice was keyed as `INV-2231` the first time and `inv 2231` the second. Or it was paid once to Delta Castings and once to Delta Castings Inc., because someone set the vendor up twice. A formula that looks for exact matches finds none of these.
+
+This guide builds a check that does.
+
+## The example
+
+Eleven bills from an accounts payable register. Every one of them looks fine on its own:
+
+| Vendor | Invoice no. | Invoice date | Amount |
+|---|---|---|---|
+| Northaero Supplies | INV-2231 | 2026-11-05 | $4,860.00 |
+| Brightline Logistics | BL-88310 | 2026-11-12 | $1,275.50 |
+| Cedar Office Supply | 10442 | 2026-11-20 | $412.80 |
+| Keystone Facilities | RENT-DEC | 2026-12-01 | $2,500.00 |
+| Cedar Office Supply | 10467 | 2026-11-30 | $412.80 |
+| Metro Power & Light | 7730-1126 | 2026-12-03 | $938.42 |
+| Northaero Supplies | inv 2231 | 2026-12-08 | $4,860.00 |
+| Brightline Logistics | BL-88452 | 2026-12-10 | $2,140.00 |
+| Delta Castings | DC/5521 | 2026-12-14 | $9,600.00 |
+| Keystone Facilities | RENT-JAN | 2027-01-01 | $2,500.00 |
+| Delta Castings Inc. | DC-5521 | 2026-12-15 | $9,600.00 |
+
+Sort by invoice number and nothing lines up. Sort by amount and you see pairs, but rent is a pair too, and rent is meant to repeat. You need something more precise than your eye.
+
+## Step 1: Clean the invoice number
+
+Most of the variation in invoice numbers is noise: capital letters, spaces, hyphens, slashes and a prefix like "INV" that some people type and others leave off. Strip all of it into a helper column, so the checks compare what is left.
+
+With the invoice number in `B7`:
+
+<Formula>=SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(UPPER(TRIM(B7))," ",""),"-",""),"/",""),"INV","")</Formula>
+
+Read it from the inside out. [TRIM](/formulas/trim/) removes stray spaces at either end, `UPPER` makes everything capitals, and each [SUBSTITUTE](/formulas/substitute/) deletes one kind of noise: spaces, hyphens, slashes, then the letters INV.
+
+The order matters. `UPPER` has to run before the INV substitution, because `SUBSTITUTE` is case sensitive. Run it the other way round and `inv 2231` keeps its lowercase prefix and becomes `INV2231`, which no longer matches `2231`.
+
+| Invoice no. | Clean |
+|---|---|
+| INV-2231 | 2231 |
+| inv 2231 | 2231 |
+| DC/5521 | DC5521 |
+| DC-5521 | DC5521 |
+| BL-88310 | BL88310 |
+
+Two invoices that looked different are now visibly the same. If your vendors use other prefixes, such as "No." or "#", add a `SUBSTITUTE` for each.
+
+<Callout type="warning" title="Do not overwrite the original">
+Keep the invoice number exactly as it was keyed and put the cleaned version beside it. When you raise a duplicate with the vendor or the person who entered it, you need to show what was actually typed.
+</Callout>
+
+## Step 2: Same vendor, same invoice number
+
+This is the classic duplicate. With vendors in column A and clean numbers in column L, count how many rows share both:
+
+<Formula>=COUNTIFS($A$7:$A$306, A7, $L$7:$L$306, L7)>1</Formula>
+
+It returns `TRUE` on both rows of a pair. In the example, both Northaero Supplies rows are flagged: `INV-2231` on November 5 and `inv 2231` on December 8, both for $4,860.00. The second one arrived a month later, probably as a statement copy or a reminder, and was entered as a new bill.
+
+## Step 3: Same invoice number, different vendor
+
+The more dangerous duplicates come through the vendor master file. If a supplier is set up twice under slightly different names, the same invoice can be paid to each of them, and the Step 2 check never sees it because the vendor names differ.
+
+So count the clean number on its own, across every vendor:
+
+<Formula>=COUNTIFS($L$7:$L$306, L7)>1</Formula>
+
+When this is `TRUE` and the Step 2 check is not, the same number appears under two different vendors. In the example, `DC/5521` under Delta Castings and `DC-5521` under Delta Castings Inc. are the same $9,600.00 invoice. One of them has already been part paid.
+
+Two fixes are needed here. Stop the second payment, then merge the two vendor records so it cannot happen again.
+
+## Step 4: Same vendor, same amount, close together
+
+Some duplicates have different invoice numbers altogether, for example when a vendor reissues an invoice under a new number or a pro forma is entered alongside the final invoice. The best remaining clue is the same amount to the same vendor within a short window:
+
+<Formula>=COUNTIFS($A$7:$A$306, A7, $E$7:$E$306, E7, $C$7:$C$306, ">="&C7-30, $C$7:$C$306, "<="&C7+30)>1</Formula>
+
+The last two conditions limit the count to invoices dated within 30 days either side of this one. In the example, Cedar Office Supply invoices 10442 and 10467 are both $412.80 and dated 10 days apart, so both are flagged.
+
+The Keystone Facilities rent is not. Both bills are $2,500.00, but they are 31 days apart, just outside the window. That is the point of the window: it lets regular monthly charges through while catching repeats that come too soon.
+
+<Callout type="tip" title="Set the window to your payment cycle">
+Thirty days suits a business with monthly bills. If you buy the same item from the same supplier every week, a 30-day window will flag every order, so shorten it. The aim is a short list worth checking, not a long list everyone learns to ignore.
+</Callout>
+
+## Step 5: One column with a plain answer
+
+Three `TRUE`/`FALSE` columns are hard to scan. Combine them into one label, most serious first:
+
+<Formula>=IF(COUNTIFS($A$7:$A$306,A7,$L$7:$L$306,L7)>1, "Same invoice no.", IF(COUNTIFS($L$7:$L$306,L7)>1, "Same no., other vendor", IF(COUNTIFS($A$7:$A$306,A7,$E$7:$E$306,E7,$C$7:$C$306,">="&C7-30,$C$7:$C$306,"<="&C7+30)>1, "Same amount within 30 days", "")))</Formula>
+
+The order matters. The Northaero pair also share an amount, but the label should say "Same invoice no." because that is the stronger evidence.
+
+The result for the example:
+
+| Vendor | Invoice no. | Amount | Duplicate check |
+|---|---|---|---|
+| Northaero Supplies | INV-2231 | $4,860.00 | Same invoice no. |
+| Northaero Supplies | inv 2231 | $4,860.00 | Same invoice no. |
+| Delta Castings | DC/5521 | $9,600.00 | Same no., other vendor |
+| Delta Castings Inc. | DC-5521 | $9,600.00 | Same no., other vendor |
+| Cedar Office Supply | 10442 | $412.80 | Same amount within 30 days |
+| Cedar Office Supply | 10467 | $412.80 | Same amount within 30 days |
+
+Six flagged rows out of eleven. The other five, including both rent bills, pass.
+
+## Step 6: Decide what each flag means
+
+A flag is a question, not an answer.
+
+- **Same invoice no.** is nearly always a real duplicate. Check whether either one has been paid, and if both have, ask the vendor for a refund or a credit against the next invoice.
+- **Same no., other vendor** is a real duplicate and a vendor master problem. Fix both.
+- **Same amount within 30 days** is often legitimate. Cedar Office Supply may well deliver the same box of supplies twice a month. Look at the two invoices before deciding, and leave a note in the register so the same pair is not investigated again next week.
+
+Highlight the column with conditional formatting so new flags stand out as bills are added. A rule on the formula `=LEFT(M7,4)="Same"` colors every flagged row.
+
+## Why not use Remove Duplicates?
+
+Excel's Remove Duplicates button looks like the obvious tool. It is the wrong one here, for two reasons. It only finds exact matches, so it would miss every pair in this example. And it deletes rows rather than flagging them, which in a payables register means deleting the evidence. There is more on that in [four ways to remove duplicates](/blog/remove-duplicates-in-excel/).
+
+## Running it as an audit test
+
+The same formulas work on a full year of payments exported from the accounting system. Auditors run exactly this test, usually on the payment file rather than the invoice file, because a duplicate payment is the loss and a duplicate invoice is only the risk.
+
+Two additions are worth making when you test a year's data. Add a check on bank account number, because two vendor records with the same bank details are a sign of either a duplicate vendor or something worse. And look for credit notes received after a flagged pair, because a vendor that noticed the double payment may already have refunded it.
+
+## Use the template
+
+The free Accounts payable register template has the clean invoice number and the duplicate check built into every row, along with due dates from payment terms, aging and a vendor statement check. It ships with the eleven bills from this guide, so the six flags above are there when you open it.
+
+The 30-day window is in the formula. To change it, edit the two `30`s in the Duplicate check column and copy the formula down.

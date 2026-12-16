@@ -1,0 +1,143 @@
+---
+slug: prepaid-expense-amortization-schedule-excel
+title: Prepaid expense amortization schedule in Excel, step by step
+category: Accounting
+summary: One formula spreads every prepayment across the right months, handles items that started last year and rounding that leaves a cent over, and gives the balance to agree to the ledger.
+description: Build a prepaid expense amortization schedule in Excel. Monthly charges, a 12-month grid with EOMONTH, items that started last year, and a ledger tie-out.
+updated: 2027-02-02
+publish: 2027-02-02
+readingTime: 9
+template: prepaid-expense-schedule
+related: [EOMONTH, ROUND, SUMIFS, IF]
+---
+
+A prepaid expense is something you have paid for but not yet used: a year of insurance paid in December, software billed annually, three months of rent paid in advance. On the day you pay, it is an asset. Each month, the part you have used moves to the income statement as an expense.
+
+A prepaid schedule is the list that works out how much moves each month and how much is still sitting on the balance sheet. Most of them are built by hand, one row at a time, and most of them go wrong in the same three places: items that started before this year, amounts that do not divide evenly, and payments made long before the service starts.
+
+## The example
+
+Six prepayments, scheduled over January to December 2027:
+
+| Vendor | Description | Paid | Amount | Service start | Months |
+|---|---|---|---|---|---|
+| Harbor Mutual | General liability insurance | 2026-12-20 | $14,400.00 | 2027-01-01 | 12 |
+| Ledgerly | Accounting software, annual plan | 2026-10-25 | $5,988.00 | 2026-11-01 | 12 |
+| Keystone Facilities | Office rent, first quarter | 2026-12-28 | $7,500.00 | 2027-01-01 | 3 |
+| Brightline Service | Equipment maintenance contract | 2027-02-10 | $1,000.00 | 2027-03-01 | 7 |
+| Expo Center | Trade show booth, April | 2027-01-15 | $3,200.00 | 2027-04-01 | 1 |
+| Hostwell | Website hosting, two years | 2026-06-28 | $360.00 | 2026-07-01 | 24 |
+
+Between them they cover every awkward case: a software plan that started two months before the schedule, a contract that does not divide evenly, a booth paid three months before the show, and hosting that runs past the end of the year.
+
+## Step 1: The monthly charge
+
+The amount divided by the number of months, rounded to the cent:
+
+<Formula>=ROUND(E8/G8,2)</Formula>
+
+[ROUND](/formulas/round/) matters more than it looks. The maintenance contract is $1,000.00 over 7 months, which is $142.857142... a month. Without rounding, the schedule carries fractions of a cent that never appear in the ledger, and the two drift apart by a cent or two. With rounding, the monthly charge is $142.86. Seven of those is $1,000.02, so the last month will need to absorb the difference. Step 3 handles that.
+
+## Step 2: The last month of service
+
+[EOMONTH](/formulas/eomonth/) gives the last day of the month a given number of months away:
+
+<Formula>=EOMONTH(F8,G8-1)</Formula>
+
+Insurance starting January 1, 2027 for 12 months ends on `EOMONTH(start, 11)`, which is December 31, 2027. The `-1` is there because the first month counts as one of the twelve.
+
+## Step 3: The monthly grid
+
+Across the top, one column per month, each headed with that month's last day. The first header points at a start date held on a settings sheet, and each one after it adds a month:
+
+<Formula>=EOMONTH(Settings!$B$5,0)</Formula>
+
+<Formula>=EOMONTH(K7,1)</Formula>
+
+<Callout type="warning" title="The header must hold real dates">
+Format the headers to show "Jan-27" if you like, but the cells must contain dates, not the text "Jan-27". The formula below compares the header with the service dates, and text never compares correctly with a date.
+</Callout>
+
+In each cell of the grid, one formula decides whether this item has a charge in this month:
+
+<Formula>=IF(OR(K$7<EOMONTH($F8,0),K$7>$I8),0,IF(K$7=$I8,$E8-$H8*($G8-1),$H8))</Formula>
+
+Reading it in parts:
+
+- `K$7<EOMONTH($F8,0)`: the month is before the service starts. Zero.
+- `K$7>$I8`: the month is after the service ends. Zero.
+- `K$7=$I8`: this is the last month. Charge the full amount less everything charged in the earlier months, so the total comes out exact.
+- Otherwise, charge the normal monthly amount.
+
+For the maintenance contract, that gives six months of $142.86 and a final month of $1,000.00 less 6 × $142.86, which is $142.84. The seven months add up to exactly $1,000.00.
+
+The mixed references are what let one formula fill the grid. `K$7` always reads the header row, and `$F8`, `$H8` and `$I8` always read the item's own columns.
+
+## Step 4: Items that started before this year
+
+The Ledgerly plan started in November 2026, two months before this schedule begins. If the grid simply starts in January, those two months vanish and the item never fully amortizes.
+
+So add a column for what was charged before the window opened. Count the months from the service start to the month before the first header, cap it at the item's total months, and multiply by the monthly charge. For Ledgerly that is two months of $499.00, or $998.00. The grid then charges $499.00 from January to October 2027 and nothing in November and December, because the service ended on October 31.
+
+Hosting is the opposite case. It started in July 2026 and runs for 24 months, so $90.00 was charged before the window, $180.00 falls inside it, and $90.00 is still prepaid at the end of December 2027.
+
+Every item should satisfy one check:
+
+<Formula>=E8-J8-SUM(K8:V8)</Formula>
+
+That is the amount paid, less what was charged before the window, less what was charged inside it. The answer is the balance still prepaid at the end of the window. It should never be negative, and for an item that ends inside the window it should be zero.
+
+## Step 5: The expense to post each month
+
+The total of each month's column is the journal entry for that month: debit the expense accounts, credit prepaid expenses.
+
+| Month | Expense to post | Prepaid balance |
+|---|---|---|
+| Jan-27 | $4,214.00 | $26,146.00 |
+| Feb-27 | $4,214.00 | $22,932.00 |
+| Mar-27 | $4,356.86 | $18,575.14 |
+| Apr-27 | $5,056.86 | $13,518.28 |
+| May-27 | $1,856.86 | $11,661.42 |
+| Jun-27 | $1,856.86 | $9,804.56 |
+| Jul-27 | $1,856.86 | $7,947.70 |
+| Aug-27 | $1,856.86 | $6,090.84 |
+| Sep-27 | $1,856.84 | $4,234.00 |
+| Oct-27 | $1,714.00 | $2,520.00 |
+| Nov-27 | $1,215.00 | $1,305.00 |
+| Dec-27 | $1,215.00 | $90.00 |
+
+January's $4,214.00 is insurance $1,200.00, software $499.00, rent $2,500.00 and hosting $15.00. April jumps to $5,056.86 because the trade show booth is released in full that month.
+
+## Step 6: The balance at each month end
+
+The prepaid balance is everything paid up to the month end, less everything charged so far:
+
+<Formula>=SUMIFS(Schedule!$E$8:$E$107,Schedule!$D$8:$D$107,"<="&A6)-SUM(Schedule!$J$8:$J$107)-SUM($B$6:B6)</Formula>
+
+[SUMIFS](/formulas/sumifs/) adds only payments made on or before the month end in `A6`. That detail is easy to miss. The maintenance contract was paid on February 10, so it is not in the January balance, and it would be wrong to include it. The booth was paid on January 15 for an April show, so it sits in the balance for three months before it is released.
+
+Check January by hand: paid by January 31 is $31,448.00, less $1,088.00 charged before the window, less January's $4,214.00, leaves **$26,146.00**.
+
+The last part, `SUM($B$6:B6)`, is the running total of the expense column from Step 5. Only its first cell is locked, so copied down a row it becomes `$B$6:B7`, and each month takes off one more month of charges.
+
+## Step 7: Agree it to the ledger
+
+Each month, type the prepaid expenses balance from the general ledger beside the schedule's balance and subtract. The usual causes of a difference:
+
+- **A prepayment posted straight to expense.** The most common one is a renewal invoice for next year, paid in December and coded to this year's expense account.
+- **A new prepayment posted to the ledger but not added to the schedule.**
+- **The monthly journal not posted, or posted twice.**
+
+A schedule that agrees to the ledger every month is evidence. One that is agreed once a year at audit time usually takes a day to fix.
+
+## What auditors look for
+
+- **Balances with nothing left to buy.** An item that is fully used but still has a balance means a monthly charge was missed.
+- **Payments for services that have not started.** These belong in prepaids, but large ones are worth checking against the contract, especially near the year end.
+- **Small items.** Many businesses expense prepayments below a set amount at once rather than schedule them. The hosting in the example would fall below most thresholds. If you have a policy, apply it consistently and write it down.
+
+## Use the template
+
+The free Prepaid expense schedule template has this grid built for twelve months and a hundred items, with the before-window column, the end balance, and a summary sheet that gives the expense to post and the balance each month, with a column for the ledger balance and a check. Set the first month on the Settings sheet and the headers, grid and summary all move with it.
+
+It ships with the six items from this guide, so the January balance of $26,146.00 is there when you open it.

@@ -1,0 +1,125 @@
+---
+slug: vendor-statement-reconciliation-excel
+title: How to reconcile a vendor statement in Excel
+category: Accounting
+summary: A supplier says you owe $4,070.50 and your books say $2,140.00. Match the statement line by line, sort every difference into one of four kinds, and prove the gap is fully explained.
+description: Reconcile a vendor statement to accounts payable in Excel. Match invoices, explain missing and paid items, and prove the difference is fully explained.
+updated: 2027-01-28
+publish: 2027-01-28
+readingTime: 8
+template: accounts-payable-register
+related: [SUMIFS, COUNTIFS, SUBSTITUTE, IF]
+---
+
+A vendor statement is the supplier's version of your account with them: every invoice they think is open, and the total they believe you owe. Your accounts payable ledger is your version. A vendor statement reconciliation explains every difference between the two.
+
+It matters more than it looks. The statement comes from outside your business, so it is one of the few ways to find a bill that never reached your books. A bill missing from your books is invisible to every internal check you run.
+
+## The example
+
+Brightline Logistics sends a statement dated December 16, 2026:
+
+| Invoice no. | Date | Amount |
+|---|---|---|
+| BL-88310 | 2026-11-12 | $1,275.50 |
+| BL-88452 | 2026-12-10 | $2,140.00 |
+| BL-88519 | 2026-12-16 | $655.00 |
+| **Closing balance** | | **$4,070.50** |
+
+Your payables register shows two Brightline bills. BL-88310 for $1,275.50 is marked as paid, and BL-88452 for $2,140.00 is open. So your books say you owe **$2,140.00**.
+
+The difference is $1,930.50. The job is to explain all of it.
+
+## Step 1: Put the statement next to your register
+
+Type or paste the statement lines onto their own sheet, one row per invoice, with the vendor name and the closing balance at the top. Keep the closing balance exactly as printed. It is the figure the reconciliation has to prove.
+
+## Step 2: Clean the invoice numbers on both sides
+
+The supplier prints `BL-88452`. Whoever keyed the bill may have typed `BL88452` or `bl 88452`. Before matching, strip both sides to the same form:
+
+<Formula>=SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(UPPER(TRIM(A10))," ",""),"-",""),"/",""),"INV","")</Formula>
+
+[TRIM](/formulas/trim/) and `UPPER` tidy the text, and each [SUBSTITUTE](/formulas/substitute/) removes one kind of noise. Use exactly the same formula on the register, or the two sides will not match. The [duplicate invoices guide](/blog/find-duplicate-payments-excel/) explains each part.
+
+## Step 3: Is each statement invoice in your books?
+
+With the vendor name in `$B$4` and the cleaned statement number in `D10`:
+
+<Formula>=IF(COUNTIFS(Bills!$A$7:$A$306,$B$4,Bills!$L$7:$L$306,D10)>0,"Yes","No")</Formula>
+
+[COUNTIFS](/formulas/countifs/) looks for a row in the register with this vendor and this invoice number. Matching on both stops a coincidence, such as another supplier using the same invoice number, from counting as a match.
+
+## Step 4: What do your books say is still owed on it?
+
+For invoices that are in your books, fetch the outstanding balance you hold:
+
+<Formula>=IF(F10<>"Yes","",SUMIFS(Bills!$H$7:$H$306,Bills!$A$7:$A$306,$B$4,Bills!$L$7:$L$306,D10))</Formula>
+
+[SUMIFS](/formulas/sumifs/) returns what is still outstanding in your register for that invoice, which is the amount less anything you have paid. Then the difference is the statement amount less your figure:
+
+<Formula>=IF(F10<>"Yes","",C10-E10)</Formula>
+
+## Step 5: Label every line
+
+Every statement line falls into one of four kinds. One formula sorts them:
+
+<Formula>=IF(F10="No","Missing from your books",IF(ROUND(G10,2)=0,"Matched",IF(ROUND(E10,2)=0,"You show it paid","Amount differs")))</Formula>
+
+`ROUND` stops a difference of a fraction of a cent, which floating point arithmetic can produce, from turning a match into a mismatch.
+
+For Brightline:
+
+| Invoice no. | Statement | Your register | Difference | Result |
+|---|---|---|---|---|
+| BL-88310 | $1,275.50 | $0.00 | $1,275.50 | You show it paid |
+| BL-88452 | $2,140.00 | $2,140.00 | $0.00 | Matched |
+| BL-88519 | $655.00 | | | Missing from your books |
+
+## Step 6: Prove the difference is fully explained
+
+Labels are not enough. The reconciliation has to show that the explained items add up to the whole difference, and nothing is left over:
+
+| Item | Amount |
+|---|---|
+| Balance in your register | $2,140.00 |
+| Add: on statement, missing from your books | $655.00 |
+| Add: differences on matched invoices | $1,275.50 |
+| Less: open in your books, not on statement | $0.00 |
+| **Balance per statement lines** | **$4,070.50** |
+| Closing balance on the statement | $4,070.50 |
+| **Check** | **Agrees** |
+
+The last line compares the two and says "Agrees" when they are equal to the cent:
+
+<Formula>=IF(ROUND(K14-K15,2)=0,"Agrees","Out by "&TEXT(K14-K15,"#,##0.00"))</Formula>
+
+If it says "Out by", the statement lines do not add up to the statement's own closing balance. Usually a line was missed while typing it in, or the statement includes an opening balance brought forward that you have not entered as a line.
+
+## Step 7: Act on each kind of difference
+
+Explaining a difference is half the job. Each kind needs something done about it.
+
+**You show it paid** (BL-88310, $1,275.50). You recorded a payment the supplier has not. If you paid in the last few days before the statement date, it is probably in transit and will be on next month's statement. If you paid weeks ago, send Brightline the payment date, amount and reference. Payments applied to the wrong customer account at the supplier's end are common, and they rarely sort themselves out.
+
+**Missing from your books** (BL-88519, $655.00). The invoice is dated the same day as the statement, so it may simply not have arrived yet, or it may be waiting for someone to approve it. Ask for a copy. If the goods or services were received before your month end, the cost belongs in that month even if the invoice has not been entered, and the [accrued expenses guide](/blog/accrued-expenses-schedule-excel/) covers how to record it.
+
+**Amount differs.** A price that does not match the order, a partial credit note one side has recorded and the other has not, or a typing error. Compare the invoice copy with your entry and agree with the supplier which figure is right.
+
+**Open in your books, not on the statement.** You owe money the supplier does not think you owe. That is rarely good news. Often it is a bill entered twice, a pro forma entered as if it were the final invoice, or an invoice from a different supplier posted to this one. Check before you pay it.
+
+## Which suppliers to reconcile
+
+Reconciling every statement every month is ideal and rarely practical. A sensible routine covers:
+
+- Your largest suppliers by spend, every month
+- Any supplier whose statement balance differs from your books by more than a set amount
+- Suppliers that show a zero or very small balance in your books but that you still buy from regularly
+
+The last group is the one people skip, and it is the one auditors choose. The risk in payables is understatement: bills you owe that are missing from the books. A supplier with a large balance in your books cannot hide much. A supplier with a nil balance and steady deliveries might be hiding a lot.
+
+## Use the template
+
+The free Accounts payable register template has a Statement check sheet that does all of this. Pick the vendor, enter the statement date and closing balance, and type the statement lines. The cleaning, matching, labels and the reconciliation block calculate themselves, and the Bills sheet marks each of that vendor's open bills as on or not on the statement.
+
+It ships with the Brightline statement from this guide, so you can see all three results before you use it on your own suppliers.

@@ -196,6 +196,54 @@ export const TEMPLATES: Template[] = [
     formulas: ['PMT', 'EDATE', 'ROUND'],
     file: '/downloads/loan-amortization.xlsx',
   },
+  {
+    slug: 'accounts-payable-register',
+    title: 'Accounts payable register',
+    summary: 'Due dates, aging, a duplicate bill check and vendor statement matching',
+    description:
+      'Enter each bill with its payment terms and the due date, days overdue and aging bucket calculate. Every bill is compared with every other one, so the same invoice entered twice is flagged even when the number was typed two different ways. An aging grid totals by vendor, and a statement check matches a vendor statement to your register line by line and explains the difference.',
+    category: 'Accounting',
+    difficulty: 'Intermediate',
+    sheets: 5,
+    formulas: ['VLOOKUP', 'SUMIFS', 'COUNTIFS', 'SUBSTITUTE', 'TRIM'],
+    file: '/downloads/accounts-payable-register.xlsx',
+  },
+  {
+    slug: 'prepaid-expense-schedule',
+    title: 'Prepaid expense schedule',
+    summary: 'Monthly amortization of insurance, software and other prepayments',
+    description:
+      'List each prepayment with its amount, service start and number of months. The monthly charge, the expense in each of twelve months and the closing balance all calculate, with rounding absorbed in the final month so every item clears to zero. A summary gives the expense to post and the prepaid balance to agree to your ledger at each month end.',
+    category: 'Accounting',
+    difficulty: 'Intermediate',
+    sheets: 4,
+    formulas: ['EOMONTH', 'ROUND', 'SUMIFS', 'IF'],
+    file: '/downloads/prepaid-expense-schedule.xlsx',
+  },
+  {
+    slug: 'accrued-expenses-schedule',
+    title: 'Accrued expenses schedule',
+    summary: 'Month-end accruals, the journal entry and its reversal',
+    description:
+      'Record each cost incurred but not yet billed at month end, with the account and the basis for the amount. The workbook builds the accrual journal by account, the reversal for the first day of the next month, and compares each accrual with the invoice that follows so you can see how good your estimates are.',
+    category: 'Accounting',
+    difficulty: 'Intermediate',
+    sheets: 5,
+    formulas: ['SUMIFS', 'COUNTIFS', 'EOMONTH', 'IF'],
+    file: '/downloads/accrued-expenses-schedule.xlsx',
+  },
+  {
+    slug: 'audit-sample-selector',
+    title: 'Audit sample selector',
+    summary: 'Key items plus a random sample you can reproduce',
+    description:
+      'Paste a population of up to 2,000 transactions. Every item above your threshold is selected as a key item, and a random sample of the size you choose is drawn from the rest. The selection uses a seed instead of RAND, so it does not move while you test and a reviewer can reproduce it. Coverage and exceptions are summarized for the working papers.',
+    category: 'Accounting',
+    difficulty: 'Advanced',
+    sheets: 6,
+    formulas: ['COUNTIF', 'INDEX', 'MATCH', 'IF'],
+    file: '/downloads/audit-sample-selector.xlsx',
+  },
 ];
 
 export function getTemplate(slug: string): Template | undefined {

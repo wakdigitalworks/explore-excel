@@ -1,0 +1,144 @@
+---
+slug: accounts-payable-aging-report-excel
+title: How to build an accounts payable aging report in Excel
+category: Accounting
+summary: Due dates from payment terms, days overdue, a vendor-by-bucket grid and a due-this-week list, plus the reason an aging report can agree to the ledger and still be wrong.
+description: Build an accounts payable aging report in Excel. Due dates from terms, days overdue, 30, 60 and 90-day buckets by vendor, and a tie-out to the AP ledger.
+updated: 2027-01-21
+publish: 2027-01-21
+readingTime: 8
+template: accounts-payable-register
+related: [VLOOKUP, SUMIFS, COUNTIFS, IF]
+---
+
+An accounts payable aging report lists what you owe each supplier and how long it has been due. It looks like the mirror image of a receivables aging, and the formulas are nearly the same. The purpose is different, though.
+
+Receivables aging tells you who to chase. Payables aging tells you what to pay, when, and in what order, without upsetting a supplier you depend on or paying a bill you did not owe. That changes which columns earn their place.
+
+## What you need to start
+
+One row per bill:
+
+| Vendor | Invoice no. | Invoice date | Terms | Amount | Paid |
+|---|---|---|---|---|---|
+
+Terms are the only unusual column. Bills arrive with "Net 30" or "Due on receipt" printed on them, and it is easier to type what the bill says than to work out the date yourself. A small table turns the words into days.
+
+## Step 1: Turn payment terms into a due date
+
+On a settings sheet, list each set of terms and the number of days it means:
+
+| Terms | Days |
+|---|---|
+| Due on receipt | 0 |
+| Net 10 | 10 |
+| Net 15 | 15 |
+| Net 30 | 30 |
+| Net 45 | 45 |
+| Net 60 | 60 |
+| Net 90 | 90 |
+
+Then the due date is the invoice date plus the days for those terms:
+
+<Formula>=C7+VLOOKUP(D7, Settings!$A$10:$B$19, 2, FALSE)</Formula>
+
+[VLOOKUP](/formulas/vlookup/) with `FALSE` needs an exact match, so a bill with terms of "Net 35" returns `#N/A` instead of guessing. That is what you want: add the terms to the table and the error clears. If the error appears where the terms look right, there is usually a trailing space in the cell, and the article on [VLOOKUP not working](/blog/vlookup-not-working/) covers that and the other common causes.
+
+For terms such as "Net 30 end of month" or due dates that must land on a working day, see [how to calculate a due date in Excel](/blog/calculate-due-date-excel/).
+
+## Step 2: Outstanding and days overdue
+
+What is still owed:
+
+<Formula>=E7-N(F7)</Formula>
+
+`N` treats a blank Paid cell as zero, so the formula works before anything has been paid.
+
+Days overdue, measured against an as-of date in `Settings!$B$5`:
+
+<Formula>=IF(H7<=0, 0, MAX(0, Settings!$B$5-G7))</Formula>
+
+A bill that is fully paid shows zero, and so does one that is not yet due. As with receivables, a report you will save or send needs a fixed as-of date rather than `TODAY()`, or it will show different numbers every time someone opens it.
+
+## Step 3: The bucket and the status
+
+The bucket comes from days overdue:
+
+<Formula>=IF(H7<=0, "Paid", IF(I7=0, "Current", IF(I7<=30, "1-30", IF(I7<=60, "31-60", IF(I7<=90, "61-90", "90+")))))</Formula>
+
+On the payables side one more column earns its place: a status that tells you what to do about the bill this week.
+
+<Formula>=IF(H7<=0, "Paid", IF(I7>0, "Overdue", IF(G7-Settings!$B$5<=Settings!$B$6, "Due soon", "Not due")))</Formula>
+
+`Settings!$B$6` holds a window, such as 7 days. A bill due within that window is "Due soon", which is the list for this week's payment run.
+
+## A worked example
+
+Eleven bills, aged as of December 16, 2026:
+
+| Vendor | Invoice no. | Due date | Outstanding | Days overdue | Status |
+|---|---|---|---|---|---|
+| Northaero Supplies | INV-2231 | 2026-12-05 | $4,860.00 | 11 | Overdue |
+| Brightline Logistics | BL-88310 | 2026-11-27 | $0.00 | 0 | Paid |
+| Cedar Office Supply | 10442 | 2026-12-20 | $412.80 | 0 | Due soon |
+| Keystone Facilities | RENT-DEC | 2026-12-01 | $0.00 | 0 | Paid |
+| Cedar Office Supply | 10467 | 2026-12-30 | $412.80 | 0 | Not due |
+| Metro Power & Light | 7730-1126 | 2026-12-18 | $938.42 | 0 | Due soon |
+| Northaero Supplies | inv 2231 | 2027-01-07 | $4,860.00 | 0 | Not due |
+| Brightline Logistics | BL-88452 | 2026-12-25 | $2,140.00 | 0 | Not due |
+| Delta Castings | DC/5521 | 2027-01-28 | $5,600.00 | 0 | Not due |
+| Keystone Facilities | RENT-JAN | 2027-01-01 | $2,500.00 | 0 | Not due |
+| Delta Castings Inc. | DC-5521 | 2027-01-29 | $9,600.00 | 0 | Not due |
+
+Delta Castings sent a $9,600.00 invoice and has been paid $4,000.00 on account, so $5,600.00 is outstanding.
+
+The payment run for this week is short: Northaero's overdue $4,860.00, plus Metro Power & Light and Cedar Office Supply, due within seven days, for $1,351.22. That is $6,211.22 in total.
+
+## Step 4: The vendor grid
+
+The summary is a grid of vendors against buckets. With vendors down column A and bucket names across row 6:
+
+<Formula>=SUMIFS(Bills!$H$7:$H$306, Bills!$A$7:$A$306, $A7, Bills!$J$7:$J$306, B$6)</Formula>
+
+`$A7` keeps the vendor column fixed and `B$6` keeps the bucket row fixed, so one formula fills the grid. For the example:
+
+| Vendor | Current | 1-30 | Total |
+|---|---|---|---|
+| Northaero Supplies | $4,860.00 | $4,860.00 | $9,720.00 |
+| Delta Castings Inc. | $9,600.00 | $0.00 | $9,600.00 |
+| Delta Castings | $5,600.00 | $0.00 | $5,600.00 |
+| Keystone Facilities | $2,500.00 | $0.00 | $2,500.00 |
+| Brightline Logistics | $2,140.00 | $0.00 | $2,140.00 |
+| Metro Power & Light | $938.42 | $0.00 | $938.42 |
+| Cedar Office Supply | $825.60 | $0.00 | $825.60 |
+| **Total** | **$26,464.02** | **$4,860.00** | **$31,324.02** |
+
+The 31-60, 61-90 and 90+ columns are all zero here, so they are left out of the table. In a real report keep them in. An empty 90+ column is good news worth showing.
+
+## Step 5: Tie it to the ledger
+
+The aging total must equal the accounts payable control account in the general ledger on the same date. Put the ledger balance under the grid and subtract. If the difference is not zero, the usual causes are:
+
+- **Bills posted in the ledger but not in the register,** or the other way round. Late bills entered at month end are the usual suspects.
+- **Payments posted to the wrong vendor.** The total can still agree while two vendors are wrong, so look at the vendor lines as well as the total.
+- **Debit balances.** A vendor with a negative balance means you have paid more than you owed or have a credit note that was never applied. On a payables report a debit balance is money the supplier owes you, and it is easy to forget.
+
+## Why an aging that agrees can still be wrong
+
+Look at the example again. It agrees to the bills at $31,324.02. But Northaero appears twice with $4,860.00, once as `INV-2231` and once as `inv 2231`. And Delta Castings appears twice for the same invoice 5521, once under each of two vendor records.
+
+Those are two duplicate bills. Take them out and the business owes $16,864.02, not $31,324.02. The aging report agreed to the ledger perfectly, because the duplicates were in the ledger too.
+
+That is why the aging should never be the only check on payables. Run a duplicate check on the register before each payment run, as set out in [how to find duplicate invoices and payments](/blog/find-duplicate-payments-excel/). In this example it would have stopped $14,460.00 going out the door.
+
+## Reading the report
+
+- **Anything in 31-60 or older.** Payables should rarely age past 30 days unless a bill is disputed. If one is, write the reason next to it. An auditor or a lender reading the report will otherwise assume you are short of cash.
+- **The same vendor in several buckets.** Often a sign that payments are being applied to the newest invoice rather than the oldest. Ask the vendor for a statement and reconcile it.
+- **A large Current column against a small bank balance.** The aging is also the first draft of a cash forecast. If next month's bills are larger than the money coming in, you want to know now.
+
+## Use the template
+
+The free Accounts payable register template has all of this built in: terms to due dates, days overdue, buckets, a status for the payment run, the vendor grid with a check against the bills, the duplicate check, and a sheet for reconciling a vendor's statement. It ships with the eleven bills from this guide.
+
+The as-of date uses `TODAY()`, which suits a working list. For a month-end report, type the period-end date over it before you save.
