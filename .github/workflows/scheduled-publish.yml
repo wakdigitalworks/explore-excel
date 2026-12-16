@@ -1,0 +1,84 @@
+name: Publish scheduled content
+
+# Releases posts, formula pages and guides that carry a `publish: YYYY-MM-DD`
+# date (Pakistan time). See scripts/build-content.js for how a scheduled page
+# stays hidden until its date.
+#
+# Every Tuesday and Thursday at 7 PM Pakistan time (14:00 UTC, 9 AM in New York),
+# this checks whether anything dated today or earlier is not live yet. If so, it
+# starts the normal "Deploy exploreexcel.com" workflow on main, which rebuilds the
+# site with the newly due pages. If nothing is due, it does nothing.
+#
+# Run it by hand from Actions > "Publish scheduled content" > Run workflow, for
+# example after a publishing day was missed.
+
+on:
+  schedule:
+    - cron: '0 14 * * 2,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write   # to start the deploy workflow and keep this schedule switched on
+
+concurrency:
+  group: scheduled-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Find scheduled pages that are due but not live
+        id: due
+        run: |
+          today=$(TZ=Asia/Karachi date +%F)
+          echo "Today in Pakistan: $today"
+          due=""
+          for dir in blog formulas guides; do
+            case "$dir" in
+              blog) base="/blog" ;;
+              formulas) base="/formulas" ;;
+              guides) base="/learn" ;;
+            esac
+            for f in content/$dir/*.mdx; do
+              [ -e "$f" ] || continue
+              when=$(sed -n '1,/^---$/{/^---$/!p}' "$f" | sed -n "s/^publish:[[:space:]]*['\"]\{0,1\}\([0-9-]\{10\}\).*/\1/p" | head -1)
+              [ -n "$when" ] || continue
+              [[ "$when" > "$today" ]] && continue
+              slug=$(basename "$f" .mdx)
+              url="https://exploreexcel.com$base/$slug/"
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
+              echo "$slug (publish $when): $code"
+              if [ "$code" != "200" ]; then due="$due $slug"; fi
+            done
+          done
+          if [ -n "$due" ]; then
+            echo "Due and not live yet:$due"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing due. No deploy."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Start the deploy
+        if: steps.due.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"
+
+      # GitHub switches off scheduled workflows in a repository with no activity
+      # for 60 days. Re-enabling this workflow on every run is meant to keep the
+      # schedule on during quiet months. If GitHub ever switches it off anyway,
+      # Actions shows a banner with a button to turn it back on.
+      - name: Keep this schedule switched on
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/scheduled-publish.yml/enable"

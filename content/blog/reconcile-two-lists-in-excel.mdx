@@ -1,0 +1,120 @@
+---
+slug: reconcile-two-lists-in-excel
+title: How to reconcile two lists in Excel when amounts repeat
+category: Accounting
+summary: The matching formula most people use hides missing items whenever the same amount appears twice. Here is the version that does not, on a real vendor statement.
+description: Reconcile two lists in Excel when amounts repeat. Occurrence matching with COUNTIF, messy references, and a clean list of what does not match.
+updated: 2026-12-22
+publish: 2026-12-22
+readingTime: 8
+template: bank-reconciliation
+related: [COUNTIF, COUNTIFS, FILTER, XLOOKUP]
+---
+
+Reconciling two lists is most of what accounting work actually is. A vendor statement against your payables ledger. A bank statement against the cash book. One system's export against another's.
+
+The usual formula for it has a flaw that I find in a lot of the workbooks I review. It works perfectly until the same amount appears twice, and then it quietly hides the item you were looking for.
+
+## The example
+
+A business buys packaging from one vendor on a monthly contract of $1,250, plus extra orders. At the end of October the vendor sends a statement. Here are the two lists side by side:
+
+| Vendor statement | Amount | Your ledger | Amount |
+|---|---|---|---|
+| INV-5501 | 1,250.00 | INV-5501 | 1,250.00 |
+| INV-5502 | 1,250.00 | INV-5502 | 1,250.00 |
+| INV-5507 | 3,480.00 | INV-5507 | 3,840.00 |
+| INV-5510 | 1,250.00 | Payment 20 Oct | -2,500.00 |
+| Payment 20 Oct | -2,500.00 | INV-5512 | 860.00 |
+| INV-5512 | 860.00 | | |
+| **Balance** | **5,590.00** | **Balance** | **4,700.00** |
+
+The vendor says you owe $5,590. Your books say $4,700. The difference is $890.
+
+## The formula everyone starts with
+
+On the vendor sheet, with amounts in column C:
+
+<Formula>=IF(COUNTIF(Ledger!$C$2:$C$50, C2) > 0, "Yes", "No")</Formula>
+
+It asks: does this amount exist anywhere in my ledger? Run it and only one line says `No`, the $3,480. Every $1,250 says `Yes`, because $1,250 exists in the ledger.
+
+That is the problem. The vendor has three invoices for $1,250 and you have two. INV-5510 is missing from your books, and the formula tells you it is there.
+
+<Callout type="warning" title="Exists is not the same as matched">
+`COUNTIF(...) > 0` only tells you an amount exists on the other side. It cannot tell you whether that line has already been used to match something else. With repeated amounts, one ledger line ends up matching several statement lines.
+</Callout>
+
+## Match by occurrence
+
+The fix is to count how many times you have seen this amount so far, and compare that with how many times it appears on the other side:
+
+<Formula>=IF(COUNTIF($C$2:C2, C2) <= COUNTIF(Ledger!$C$2:$C$50, C2), "Yes", "No")</Formula>
+
+The first range, `$C$2:C2`, is anchored at the top and grows as you copy the formula down. On the first $1,250 it counts 1. On the second it counts 2. On the third it counts 3.
+
+The ledger has two. So the first and second say `Yes`, and the third, INV-5510, says `No`. Each ledger line is now used once.
+
+Put the same formula on the ledger sheet, pointing back at the vendor sheet, so both sides get the same treatment.
+
+## Match on amount and reference
+
+Occurrence matching has one weakness. It pairs repeated amounts in the order they appear, so it flags the last $1,250 as missing. Here that happens to be right. If the missing invoice had been INV-5501, it would still flag the third line, and you would chase the wrong invoice.
+
+When both lists carry a reference, match on both with [COUNTIFS](/formulas/countifs/):
+
+<Formula>=IF(COUNTIFS(Ledger!$A$2:$A$50, A2, Ledger!$C$2:$C$50, C2) > 0, "Yes", "No")</Formula>
+
+Now INV-5510 is unmatched because INV-5510 is not in your ledger, whatever order the lines are in.
+
+### When the references do not look the same
+
+References rarely match character for character. The vendor writes `INV-5510`, your system stores `5510`, and someone typed ` 5510` with a leading space.
+
+Build a clean key in a helper column on both sheets and match on that instead:
+
+<Formula>=UPPER(TRIM(SUBSTITUTE(A2, "INV-", "")))</Formula>
+
+[SUBSTITUTE](/formulas/substitute/) removes the prefix, [TRIM](/formulas/trim/) removes stray spaces, and `UPPER` makes the case consistent. Spaces you cannot see are the most common reason a lookup fails on values that look identical. The [VLOOKUP #N/A post](/blog/vlookup-not-working/) goes through how to spot them.
+
+## Read the differences
+
+With the amount-and-reference match, the unmatched lines are:
+
+| Side | Reference | Amount |
+|---|---|---|
+| Vendor | INV-5507 | 3,480.00 |
+| Vendor | INV-5510 | 1,250.00 |
+| Ledger | INV-5507 | 3,840.00 |
+
+INV-5507 appears on both sides with different amounts. The difference is $360, and $360 divides exactly by 9, which is the signature of two swapped digits. Somebody keyed $3,840 instead of $3,480.
+
+INV-5510 is simply missing. Either it never arrived, or it is sitting in someone's inbox waiting to be entered.
+
+Together they explain the gap exactly: $1,250 missing, less $360 overstated, is $890.
+
+## List the gaps automatically
+
+In Excel 365, [FILTER](/formulas/filter/) pulls every unmatched line onto a summary sheet so you never have to scroll for red cells:
+
+<Formula>=FILTER(Vendor!A2:D50, Vendor!D2:D50="No", "All matched")</Formula>
+
+Do the same for the ledger side underneath, and you have the reconciliation in one view that updates as you fix things.
+
+To see which line a statement entry was paired with, [XLOOKUP](/formulas/xlookup/) on the clean key brings back the ledger's description or date. That is useful when a reviewer asks to see the match, not just the word Yes.
+
+## Check the totals before you trust the flags
+
+One last control. The unmatched items should explain the whole difference:
+
+```
+Difference in balances:    =Vendor_Total - Ledger_Total
+Explained by unmatched:    =SUMIFS(Vendor!C:C, Vendor!D:D, "No") - SUMIFS(Ledger!C:C, Ledger!D:D, "No")
+Unexplained:               =difference - explained
+```
+
+If the last line is not zero, a match is wrong somewhere, usually two different transactions with the same amount and the same reference. Treat that cell the way you would the difference cell in a [bank reconciliation](/blog/bank-reconciliation-in-excel/).
+
+## Use the template
+
+The free Bank reconciliation template uses occurrence matching on both sheets, so a repeated amount never hides an uncleared twin. It works for any two lists with dates, references and amounts, a vendor statement included, as long as both sides use the same sign for money in and money out.

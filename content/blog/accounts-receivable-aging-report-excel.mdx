@@ -1,0 +1,155 @@
+---
+slug: accounts-receivable-aging-report-excel
+title: How to build an accounts receivable aging report in Excel
+category: Accounting
+summary: Days overdue, 30-60-90 buckets and a customer summary, built from an invoice list with three formulas, plus the two choices that change every number on the report.
+description: Build an AR aging report in Excel. Calculate days past due, sort balances into 30, 60 and 90-day buckets, summarize by customer and tie it to the ledger.
+updated: 2026-12-16
+readingTime: 8
+template: invoice-register
+related: [SUMIFS, COUNTIFS, IFS, XLOOKUP]
+---
+
+An aging report tells you who owes you money and how long they have owed it. It is the list you chase from, the list your lender asks for, and the list an auditor uses to decide whether your receivables are really worth what the balance sheet says.
+
+Accounting software produces one at the click of a button. Plenty of businesses still build it in Excel, either because their invoicing lives in a spreadsheet or because the software's version cannot be sorted and filtered the way they need. Here is how to build one that holds up.
+
+## What you need to start
+
+One row per invoice, with these columns:
+
+| Invoice | Customer | Invoice date | Due date | Amount | Paid |
+|---|---|---|---|---|---|
+
+If you only have invoice dates and payment terms, calculate the due date. For net 30 terms:
+
+<Formula>=C2+30</Formula>
+
+Then add a column for what is still owed:
+
+<Formula>=E2-F2</Formula>
+
+Every number on the report ages this **outstanding** figure, not the original invoice amount. A $7,250 invoice with $3,000 paid against it is a $4,250 problem, not a $7,250 one.
+
+## Decision 1: the "as of" date
+
+Aging means "days old as of when". Put that date in one labeled cell at the top, for example `$K$1`, and have every formula point at it.
+
+Many templates use `=TODAY()` there. That is convenient for a working list you chase from every morning.
+
+<Callout type="warning" title="TODAY() makes a month-end report move">
+A report built on `TODAY()` changes every time the file is opened. Open your March report in May and every invoice looks two months older than it was. For anything you will save, send or file, type the period-end date as a fixed value.
+</Callout>
+
+## Decision 2: age from the due date or the invoice date
+
+This choice changes which bucket an invoice lands in, so decide it once and label the report with it.
+
+Take an invoice dated October 1 on net 30 terms, so due October 31. As of December 31:
+
+- Aged from the **invoice date**, it is 91 days old: the 90+ bucket.
+- Aged from the **due date**, it is 61 days overdue: the 61-90 bucket.
+
+Aging from the due date is the more common choice for collections, because an invoice that is not yet due is not late. This guide uses the due date. If yours uses the invoice date, swap the column in the first formula below.
+
+## Step 1: Days past due
+
+<Formula>=MAX(0, $K$1-D2)</Formula>
+
+The as-of date minus the due date, with anything not yet due floored at zero. If the outstanding balance is zero, the invoice is paid and should not be aged at all, so wrap it:
+
+<Formula>=IF(G2<=0, 0, MAX(0, $K$1-D2))</Formula>
+
+## Step 2: The aging bucket
+
+Nested `IF` statements work, but a small lookup table is easier to read and easier to change. Put this on the sheet:
+
+| From (days) | Bucket |
+|---|---|
+| 0 | Current |
+| 1 | 1-30 |
+| 31 | 31-60 |
+| 61 | 61-90 |
+| 91 | 90+ |
+
+Then, with days past due in `H2`:
+
+<Formula>=XLOOKUP(H2, $M$2:$M$6, $N$2:$N$6, , -1)</Formula>
+
+The `-1` tells [XLOOKUP](/formulas/xlookup/) to find an exact match or the next smaller value. A value of 47 finds no exact 47, steps down to 31, and returns `31-60`. If your business wants a 120+ bucket next year, you add one row to the table instead of rewriting every formula.
+
+If you need to share the file with someone on an older version of Excel, [IFS](/formulas/ifs/) does the same job without the table:
+
+<Formula>=IFS(H2=0, "Current", H2<=30, "1-30", H2<=60, "31-60", H2<=90, "61-90", TRUE, "90+")</Formula>
+
+## A worked example
+
+Six open invoices, aged as of March 31, 2026, from the due date.
+
+| Invoice | Customer | Due date | Outstanding | Days past due | Bucket |
+|---|---|---|---|---|---|
+| INV-1001 | Harbor Dental | 2026-02-04 | $4,800 | 55 | 31-60 |
+| INV-1002 | Lakeview Builders | 2026-02-19 | $4,250 | 40 | 31-60 |
+| INV-1003 | Northgate Cafe | 2025-12-10 | $1,980 | 111 | 90+ |
+| INV-1004 | Harbor Dental | 2026-03-27 | $3,100 | 4 | 1-30 |
+| INV-1005 | Pine & Co | 2026-04-11 | $5,600 | 0 | Current |
+| INV-1006 | Lakeview Builders | 2026-01-14 | $2,400 | 76 | 61-90 |
+
+INV-1002 was a $7,250 invoice with a $3,000 part payment. It ages on the $4,250 that is left.
+
+## Step 3: The summary
+
+The register is for working. The summary is what people read. Totals by bucket come from [SUMIFS](/formulas/sumifs/):
+
+<Formula>=SUMIFS(Register!$G:$G, Register!$I:$I, "31-60")</Formula>
+
+Point the criteria at the bucket labels in your summary table instead of typing them. For the example:
+
+| Bucket | Outstanding | % of total |
+|---|---|---|
+| Current | $5,600 | 25.3% |
+| 1-30 | $3,100 | 14.0% |
+| 31-60 | $9,050 | 40.9% |
+| 61-90 | $2,400 | 10.8% |
+| 90+ | $1,980 | 8.9% |
+| **Total** | **$22,130** | **100%** |
+
+Three quarters of what this business is owed is past due. That is the sentence the report exists to produce.
+
+## Step 4: By customer
+
+Collections happen one customer at a time, so the most useful view is a grid: customers down the side, buckets across the top. With customer names in `A5:A20` and bucket labels in `B4:F4`:
+
+<Formula>=SUMIFS(Register!$G:$G, Register!$B:$B, $A5, Register!$I:$I, B$4)</Formula>
+
+The mixed references are what let one formula fill the whole grid. `$A5` locks the column so it always reads the customer. `B$4` locks the row so it always reads the bucket.
+
+In the example, Lakeview Builders owes $6,650 across two buckets and Harbor Dental owes $7,900, most of it past 30 days. That is a different conversation from "we have $22,130 outstanding".
+
+## Step 5: Tie it to the ledger
+
+This is the step that turns a list into a report you can rely on, and the one most homemade versions skip.
+
+The total of the aging report must equal the accounts receivable balance in your general ledger on the same date. If it does not, one of these is usually why:
+
+- **Unapplied cash.** A customer paid, the money was recorded, but it was never matched to an invoice. The invoice still shows as open, and somewhere there is a credit sitting unallocated.
+- **Credit notes** recorded in the ledger but not in the invoice list.
+- **Invoices entered in one place only,** most often a late invoice added to the spreadsheet but not posted, or the other way round.
+
+Put the ledger balance in a cell under the report total and subtract one from the other. Like a [bank reconciliation](/blog/bank-reconciliation-in-excel/), that difference cell should be zero before the report goes to anyone.
+
+## Reading the report
+
+A few patterns are worth acting on:
+
+- **A customer moving bucket every month** without paying anything. Each month they slide further right, and the chance of collecting falls.
+- **One large balance in 90+.** Worth a phone call this week rather than another reminder email.
+- **A rising share of 31-60.** Often an early sign that your terms are not being taken seriously, or that invoices are going to the wrong person.
+
+Many businesses also use the buckets to estimate how much of their receivables they may never collect, applying a higher percentage to older buckets. The percentages are an accounting policy decision based on your own collection history, so agree them with your accountant rather than borrowing someone else's.
+
+## Use the template
+
+The free Invoice register template has the aging, the buckets, a follow-up date and a Chase now flag already built, with a summary sheet that totals by bucket. Filter on Chase now each Monday and you have your call list.
+
+It uses `TODAY()` as the as-of date, which suits a working list. For a month-end report, overwrite that cell with the period-end date before you save.

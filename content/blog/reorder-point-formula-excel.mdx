@@ -1,0 +1,97 @@
+---
+slug: reorder-point-formula-excel
+title: Reorder point formula in Excel, with safety stock
+category: Formulas
+summary: The basic reorder point, two ways to size safety stock, and why the simple method can tie up three times the stock you need, worked through on one item.
+description: Reorder point formula in Excel with safety stock. Average demand times lead time, the max minus average method, the statistical method, and when each fits.
+updated: 2027-01-12
+publish: 2027-01-12
+readingTime: 8
+template: inventory-tracker
+related: [IF, ROUND, SUMIFS, AVERAGEIF]
+---
+
+The reorder point is the stock level at which you place the next order, so that the new stock arrives before the old stock runs out.
+
+The basic formula fits on a sticky note. The hard part is safety stock, the cushion for the days when demand is higher or the supplier is slower than usual. Two common methods give very different answers for the same item, and the gap between them is cash sitting on a shelf.
+
+## The item
+
+Packing tape, sold by the roll. Over the last 90 days:
+
+- **Average daily demand:** 14 rolls
+- **Highest daily demand:** 22 rolls
+- **Standard deviation of daily demand:** 4.5 rolls
+- **Supplier lead time:** 6 days on average, 9 at worst
+- **Cost:** $3.20 a roll
+
+## The basic reorder point
+
+With no safety stock at all, reorder when you have exactly enough to last the lead time:
+
+<Formula>=AvgDemand*LeadTime</Formula>
+
+14 rolls a day for 6 days is 84 rolls. Order when stock reaches 84, and on an average week the delivery arrives as the last roll goes out.
+
+On any week that is busier than average, or any delivery that is a day late, you run out. That is what safety stock is for:
+
+<Formula>=AvgDemand*LeadTime + SafetyStock</Formula>
+
+## Method 1: maximum minus average
+
+The simplest safety stock assumes the worst demand and the worst lead time happen together:
+
+<Formula>=(MaxDemand*MaxLead) - (AvgDemand*AvgLead)</Formula>
+
+For the tape, that is 22 × 9 = 198, less 84, so safety stock is 114 rolls and the reorder point is 198.
+
+It is easy to explain and easy to audit. It is also expensive, because the worst day and the slowest delivery almost never land in the same week. You are holding stock against a coincidence.
+
+## Method 2: the statistical method
+
+The statistical method sets safety stock to cover a chosen share of lead times, say 95%, based on how much demand actually varies:
+
+<Formula>=ROUNDUP(NORM.S.INV(0.95)*STDEV.S(B2:B91)*SQRT(LeadTime), 0)</Formula>
+
+- `NORM.S.INV(0.95)` is about 1.645. It is the number of standard deviations that covers 95% of outcomes. Use 0.98 or 0.99 for items you can never be without.
+- `STDEV.S(B2:B91)` is the standard deviation of daily demand over the 90 days in column B. Here, 4.5.
+- `SQRT(LeadTime)` scales daily variation up to the length of the lead time. Variation grows with the square root of time, not in a straight line, because busy days and quiet days partly cancel out.
+
+For the tape: 1.645 × 4.5 × 2.449 = 18.1, rounded up to 19 rolls. The reorder point is 84 + 19 = 103.
+
+[ROUND](/formulas/round/) would give 18. Always round safety stock up, since the point of it is not to run short.
+
+## The difference in money
+
+| Method | Safety stock | Reorder point |
+|---|---|---|
+| Max minus average | 114 | 198 |
+| Statistical, 95% | 19 | 103 |
+
+The first method holds 95 more rolls of tape at all times. At $3.20 a roll that is $304 tied up in one item. Across a few hundred items, that is real working capital, and it is the kind of number an auditor or a finance manager will ask about.
+
+<Callout type="tip" title="When lead time varies too">
+The formula above assumes the supplier is reliable and only demand varies. If lead time also varies, use both: `=ROUNDUP(NORM.S.INV(0.95)*SQRT(LeadTime*DemandSD^2 + AvgDemand^2*LeadSD^2), 0)`. With a lead time standard deviation of 1 day, the tape needs 30 rolls of safety stock and a reorder point of 114. Still far below 198, but an unreliable supplier is visibly costing you 11 extra rolls.
+</Callout>
+
+## When the simple method is the right one
+
+The statistical method needs real history. If an item is new, sells in irregular lumps, or has only a handful of sales a month, the standard deviation is not meaningful, and the maximum minus average method is a safer starting point. Review it once you have three months of data.
+
+It also matters what a stockout costs. Running out of tape for a day is annoying. Running out of a part that stops a production line is not. Use a higher service level, 0.99 instead of 0.95, for the items that matter most, rather than applying one rule to the whole list.
+
+## Checking against stock on order
+
+Compare the reorder point with inventory position, not just stock on hand:
+
+<Formula>=IF(OnHand + OnOrder <= ReorderPoint, "Reorder", "OK")</Formula>
+
+If you look only at stock on hand, an item that is already on order keeps triggering "Reorder" every day until the delivery arrives, and someone eventually orders it twice. Stock on order should come from your purchase order list. A [SUMIFS](/formulas/sumifs/) on open orders by item code does it. The [purchase order tracker](/blog/purchase-order-tracker-excel/) post shows how to keep that list current.
+
+## Getting demand right
+
+Every formula here depends on average and peak daily demand, so get those from actual issues, not from purchases. Purchases tell you what you bought, not what you used. [AVERAGEIF](/formulas/averageif/) on an issues log by item code gives the average. Exclude one-off orders that will not repeat, or the safety stock will be built around a customer who has already gone.
+
+## Use the template
+
+The free Inventory tracker template keeps opening stock, received and issued quantities for each item, and works out closing stock from them. The reorder point is an input column, so you can work it out with either method above and enter it there. Each row then shows Out of stock, Reorder or OK.

@@ -1,0 +1,142 @@
+---
+slug: calculate-hours-worked-overtime-excel
+title: How to calculate hours worked and overtime in Excel
+category: Formulas
+summary: Hours, breaks, night shifts and overtime over 40, plus the three time mistakes that quietly put the wrong number on a paycheck.
+description: Calculate hours worked and overtime in Excel, including night shifts past midnight, breaks, daily vs weekly overtime and the [h]:mm total format.
+updated: 2026-12-16
+readingTime: 8
+template: timesheet
+related: [ROUND, SUMIFS, IF, NETWORKDAYS]
+---
+
+Subtracting a start time from a finish time looks like the easiest formula in Excel. It is also behind a surprising number of wrong paychecks, because times in Excel do not behave like the numbers you expect.
+
+This covers the formulas first, then a real week of data where each of the common mistakes shows up.
+
+## How Excel stores a time
+
+Excel stores a time as a fraction of a day. 12:00 noon is `0.5`. 6:00 AM is `0.25`. One hour is `1/24`, or about `0.0417`.
+
+Everything below follows from that one fact. It is the same idea that causes most [date problems](/blog/excel-dates-not-working/), applied to the hours instead of the days.
+
+## Hours worked, as a decimal
+
+With the start time in `D2` and the finish time in `E2`:
+
+<Formula>=(E2-D2)*24</Formula>
+
+The subtraction gives a fraction of a day. Multiplying by 24 turns it into hours. A shift from 8:30 AM to 5:15 PM returns `8.75`.
+
+Payroll needs decimal hours, because you are about to multiply them by a pay rate. Keep the result as a decimal and format the cell as a number, not a time.
+
+### Taking off a break
+
+If the break is entered in hours, as `0.5` for thirty minutes:
+
+<Formula>=(E2-D2)*24-F2</Formula>
+
+If the break is entered as a time, as `0:30`, subtract it before converting:
+
+<Formula>=(E2-D2-F2)*24</Formula>
+
+Pick one convention for the whole sheet and write it in the column header. Mixing them gives a total that is wrong but still looks believable.
+
+## Shifts that cross midnight
+
+A shift from 10:00 PM to 6:30 AM breaks the simple formula. The finish time is a smaller number than the start time, so the result is negative: `-15.5` hours.
+
+`MOD` fixes it:
+
+<Formula>=MOD(E2-D2, 1)*24</Formula>
+
+`MOD(x, 1)` keeps the fractional part and wraps negative values back into the range 0 to 1. A difference of `-15.5` hours becomes `8.5`, which is the real length of the shift.
+
+For any shift shorter than 24 hours, this formula works whether or not it crosses midnight, so you can use it on every row. With the break:
+
+<Formula>=MOD(E2-D2, 1)*24-F2</Formula>
+
+## Daily overtime
+
+If overtime starts after a set number of hours per day, split each day into two columns. With the daily total in `G2` and the threshold in a labeled cell, `$K$1`:
+
+```
+Regular:   =MIN(G2, $K$1)
+Overtime:  =MAX(0, G2-$K$1)
+```
+
+<Callout type="tip" title="Keep the threshold out of the formula">
+Never type the 8 or the 40 into the formula itself. Put it in a labeled cell and point at it. When the rule changes, you change one cell instead of hunting through every row.
+</Callout>
+
+## Weekly overtime over 40 hours
+
+Many rules count overtime by the week instead. In the United States, the federal rule is time-and-a-half for hours over 40 in a workweek, and some states add a daily rule on top. Check which applies to you before you build anything.
+
+For a weekly threshold, each day's overtime depends on everything before it. With daily hours in `G2:G8` and the weekly threshold in `$K$2`:
+
+<Formula>=MAX(0, MIN(G2, SUM($G$2:G2)-$K$2))</Formula>
+
+Copy it down the week. `SUM($G$2:G2)` is a running total that grows row by row. Until the running total passes 40, the result is zero. On the day it crosses, only the hours past 40 count. After that, every hour counts.
+
+## A real week, and what goes wrong
+
+Here is one employee's week. Breaks are in hours. The pay rate is $24.00.
+
+| Day | Start | Finish | Break | Hours |
+|---|---|---|---|---|
+| Monday | 8:30 AM | 5:15 PM | 0.75 | 8.0 |
+| Tuesday | 8:00 AM | 6:30 PM | 0.5 | 10.0 |
+| Wednesday | 9:00 AM | 3:30 PM | 0.5 | 6.0 |
+| Thursday | 7:30 AM | 7:00 PM | 1.0 | 10.5 |
+| Friday | 10:00 PM | 6:30 AM | 0.5 | 8.0 |
+| **Total** | | | | **42.5** |
+
+### Mistake 1: the night shift goes negative
+
+Without `MOD`, Friday calculates as `-15.5 - 0.5 = -16` hours. Nothing turns red. The weekly total quietly drops from 42.5 to 18.5, and the employee is underpaid by 24 hours.
+
+If a total looks low, scan the daily column for negative numbers first. A conditional format that turns any negative hours red takes ten seconds to set up and catches this permanently.
+
+### Mistake 2: daily and weekly overtime give different answers
+
+With a daily rule (over 8 hours a day), Tuesday has 2 hours of overtime and Thursday has 2.5. That is **4.5 overtime hours**.
+
+With a weekly rule (over 40 a week), the week is 42.5 hours, so there are **2.5 overtime hours**.
+
+The difference is 2 hours paid at the overtime premium. At $24 an hour, the premium is $12 an hour, so using the wrong rule costs $24 a week for this one person, or $1,248 over a year. It goes the other way too. Apply the weekly rule where a daily rule is required and you underpay.
+
+Both formulas are correct. The question is which rule your timesheet is meant to apply, and that is a policy question, not an Excel one.
+
+### Mistake 3: reading 8:45 as 8.45
+
+If you format totals as time, Monday's 8 hours 45 minutes before the break shows as `8:45`. Someone copies `8.45` into payroll. The real figure is `8.75`.
+
+That is 18 minutes lost on one shift. Across a team and a year, it adds up to real money and real complaints.
+
+Two rules prevent it:
+
+- Anything that gets multiplied by a pay rate stays a decimal.
+- If you do want to show a time total over 24 hours, use the custom format `[h]:mm`. A plain `h:mm` format resets at 24, so 42.5 hours displays as `18:30`.
+
+## Rounding to the quarter hour
+
+Some employers round clock times to the nearest 15 minutes. To round a time in `D2`:
+
+<Formula>=ROUND(D2*96, 0)/96</Formula>
+
+There are 96 quarter hours in a day, so this snaps the time to the nearest one. `MROUND(D2, "0:15")` does the same thing.
+
+Rounding rules for pay are regulated in some places. Round in a way that evens out over time, and confirm the rule that applies to you.
+
+## Hours by project
+
+Once the hours are right, splitting them by project is one [SUMIFS](/formulas/sumifs/). With project codes in `C2:C8` and hours in `G2:G8`:
+
+<Formula>=SUMIFS($G$2:$G$8, $C$2:$C$8, "CLIENT-A")</Formula>
+
+Point the criteria at a cell instead of typing the code, and you have a project summary that updates as the week fills in.
+
+## Use the template
+
+The free Timesheet and overtime template already does all of this. It uses the `MOD` version of the hours formula, so night shifts count correctly. An Overtime rule cell switches between Weekly, over 40 hours by default, and Daily, over a set number of hours per day. Hours and cost are totaled by project code on a second sheet.

@@ -1,0 +1,118 @@
+---
+slug: budget-vs-actual-variance-excel
+title: Budget vs actual variance analysis in Excel
+category: Accounting
+summary: Variance, variance percent, favorable or unfavorable, and which lines deserve a question, built on one quarter where a planned profit turned into a loss.
+description: Budget vs actual variance analysis in Excel. Variance and variance percent, favorable or unfavorable labels, what to flag, and flexing the budget.
+updated: 2026-12-29
+publish: 2026-12-29
+readingTime: 9
+template: budget-vs-actual
+related: [SUMIFS, SUMPRODUCT, IF, IFERROR]
+---
+
+A budget vs actual report has one job: show where the plan and reality parted ways, so someone can ask why while there is still time to act.
+
+The arithmetic is a subtraction. What makes the report useful, or useless, is three decisions around it: which sign means bad news, how big a gap needs explaining, and whether the budget you are comparing against still makes sense.
+
+## The example
+
+A small distributor planned its first quarter like this, and here is what happened:
+
+| Line | Type | Budget | Actual |
+|---|---|---|---|
+| Revenue | Revenue | 120,000 | 112,500 |
+| Cost of goods sold | Cost | 66,000 | 61,200 |
+| Salaries | Cost | 30,000 | 31,800 |
+| Marketing | Cost | 6,000 | 9,300 |
+| Software | Cost | 1,500 | 1,380 |
+| Rent | Cost | 9,000 | 9,000 |
+| **Profit** | | **7,500** | **-180** |
+
+The plan was a $7,500 profit. The quarter closed with a $180 loss. The report should show exactly where the $7,680 went.
+
+## Variance and variance percent
+
+With budget in `C2` and actual in `D2`:
+
+```
+Variance:     =D2-C2
+Variance %:   =IFERROR((D2-C2)/ABS(C2), 0)
+```
+
+Actual minus budget is the most common convention. A positive number means the actual came in higher than planned.
+
+Divide by `ABS(C2)` rather than `C2`. Most budget lines are positive, but a budgeted loss or a negative adjustment line is not, and dividing by a negative number flips the sign of the percentage, so an overspend looks like a saving.
+
+[IFERROR](/formulas/iferror/) handles lines with no budget at all. Better still, show them as text so nobody reads a zero as "on budget":
+
+<Formula>=IF(C2=0, "No budget", (D2-C2)/ABS(C2))</Formula>
+
+## The sign that trips everyone
+
+Revenue came in $7,500 under budget. Marketing came in $3,300 over. Both variances have the same consequence for profit, but the raw numbers point in opposite directions: `-7,500` and `+3,300`.
+
+A higher-than-budget number is good news on a revenue line and bad news on a cost line. Readers who scan for minus signs get this wrong constantly.
+
+Add a Type column and let a formula do the labeling:
+
+<Formula>=IF(D2=C2, "On budget", IF((D2>C2)=(B2="Revenue"), "Favorable", "Unfavorable"))</Formula>
+
+The test `(D2>C2)=(B2="Revenue")` is TRUE when actual beat budget on a revenue line, or came in under budget on a cost line. Both of those are favorable.
+
+Run it on the example:
+
+| Line | Variance | Variance % | Result |
+|---|---|---|---|
+| Revenue | -7,500 | -6.3% | Unfavorable |
+| Cost of goods sold | -4,800 | -7.3% | Favorable |
+| Salaries | 1,800 | 6.0% | Unfavorable |
+| Marketing | 3,300 | 55.0% | Unfavorable |
+| Software | -120 | -8.0% | Favorable |
+| Rent | 0 | 0.0% | On budget |
+
+## Which variances need an explanation
+
+Every line has a variance. Asking for an explanation of all of them teaches people to write "timing" in every cell. A threshold keeps the conversation on what matters.
+
+Put two limits in labeled cells, a percentage in `$H$1` and an amount in `$H$2`, and flag a line when either is breached:
+
+<Formula>=IF(OR(ABS(D2-C2)>=$H$2, ABS(E2)>=$H$1), "Explain", "")</Formula>
+
+With 10% and $5,000, two lines are flagged: revenue, on the amount, and marketing, on the percentage.
+
+<Callout type="tip" title="Use OR, not AND">
+A rule that needs both limits breached misses the biggest line here. Revenue is only 6.3% under budget, but it is $7,500. Percentage alone hides large lines, and amount alone hides small lines that are badly out of control. Using either catches both.
+</Callout>
+
+## Flex the budget before you celebrate
+
+Cost of goods sold shows a $4,800 favorable variance. That looks like the purchasing team did well.
+
+It is mostly an illusion. Cost of goods moves with sales, and sales were down. The budget assumed cost of goods at 55% of revenue. At the revenue actually achieved, the budget should have been:
+
+<Formula>=0.55*112500</Formula>
+
+That is $61,875. Against that flexed figure, actual cost of goods of $61,200 is only $675 favorable. The other $4,125 of the "saving" is just lower sales.
+
+For any line that is meant to move with volume, compare against a flexed budget: the budgeted rate times the actual volume. It turns a misleading green number into an honest small one, and it pushes the real question back where it belongs, to the revenue line.
+
+## Year to date without retyping
+
+With twelve monthly columns, `D` to `O`, and the number of months closed in a cell called `$C$1`, the year-to-date budget for a row is:
+
+<Formula>=SUM(D2:INDEX(D2:O2, $C$1))</Formula>
+
+`INDEX(D2:O2, 3)` returns a reference to the third month's cell, so the range runs from January to March. Change `C1` to 4 at the end of April and every year-to-date figure moves along. Use the same formula on the actuals sheet.
+
+To total by department across many lines, [SUMPRODUCT](/formulas/sumproduct/) can do the department test and the month cut-off in one formula, or you can add a year-to-date column first and use [SUMIFS](/formulas/sumifs/) on it, which is easier for someone else to check.
+
+## What the example says
+
+Put together, the quarter reads clearly. Revenue fell $7,500 short, and that alone wiped out the planned profit. Marketing spent 55% more than planned, which matters twice if the extra spend was meant to drive the revenue that did not arrive. Salaries ran 6% over, below the threshold, but worth watching if it repeats next quarter.
+
+That paragraph is the deliverable. The table is just the evidence for it.
+
+## Use the template
+
+The free Budget vs actual template has Budget, Actual and Variance sheets with the same layout, so every line lines up by position. Variance is actual minus budget, with positive meaning overspent, which suits cost budgets. The dashboard totals year to date by department, driven by a months-elapsed cell, and marks each one Over, Under or On track against a tolerance you set.

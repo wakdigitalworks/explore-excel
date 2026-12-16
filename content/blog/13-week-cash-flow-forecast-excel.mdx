@@ -1,0 +1,104 @@
+---
+slug: 13-week-cash-flow-forecast-excel
+title: How to build a 13-week cash flow forecast in Excel
+category: Accounting
+summary: Why thirteen weeks, how to lay the sheet out, how to turn invoices into weekly receipts, and the one week in six that a monthly forecast would have hidden.
+description: Build a 13-week cash flow forecast in Excel. Weekly receipts and payments, collections mapped by due date, a minimum cash buffer, and a worked example.
+updated: 2026-12-31
+publish: 2026-12-31
+readingTime: 9
+template: cash-flow-forecast
+related: [SUMIFS, SUMPRODUCT, EOMONTH, IF]
+---
+
+A business can be profitable and still run out of cash on a Thursday. The profit and loss tells you whether you are making money over a month or a year. A 13-week cash flow forecast tells you whether there is enough in the bank to make payroll in week five.
+
+Thirteen weeks is one quarter. It is short enough that most of the numbers are known, invoices already issued, payroll already scheduled, rent fixed, and long enough to see a problem coming while you can still do something about it.
+
+## The layout
+
+One row per type of cash movement, one column per week. Nothing else.
+
+| | Week 1 | Week 2 | Week 3 | ... |
+|---|---|---|---|---|
+| Opening cash | 42,000 | =B9 | =C9 | |
+| Customer receipts | | | | |
+| Other receipts | | | | |
+| **Total receipts** | | | | |
+| Payroll | | | | |
+| Rent | | | | |
+| Suppliers | | | | |
+| Other payments | | | | |
+| **Closing cash** | | | | |
+
+Each week's opening cash is the previous week's closing cash. Closing cash is opening plus receipts minus payments. Only the first week's opening balance is typed in, and it should agree to the bank on the day you build the forecast.
+
+Put the week start dates in the header row as real dates, not "Week 1" text. Every formula that follows needs to know which days fall inside each column.
+
+## A worked example
+
+A services business starts with $42,000 in the bank. Here are its first six weeks:
+
+| | Wk 1 | Wk 2 | Wk 3 | Wk 4 | Wk 5 | Wk 6 |
+|---|---|---|---|---|---|---|
+| Opening cash | 42,000 | 29,500 | 35,800 | 22,800 | 22,100 | -2,400 |
+| Receipts | 21,000 | 16,500 | 14,000 | 12,500 | 24,000 | 19,000 |
+| Payroll | 18,000 | | 18,000 | | 18,000 | |
+| Rent | 6,500 | | | | 6,500 | |
+| Suppliers | 9,000 | 9,000 | 9,000 | 9,000 | 9,000 | 9,000 |
+| Insurance | | 1,200 | | | | |
+| Loan repayment | | | | 4,200 | | |
+| Estimated tax | | | | | 15,000 | |
+| **Closing cash** | **29,500** | **35,800** | **22,800** | **22,100** | **-2,400** | **7,600** |
+
+Weeks one to four look comfortable. Week five is the problem. Payroll, rent, the supplier run and a $15,000 estimated tax payment all land in the same week, and the account goes $2,400 overdrawn before recovering.
+
+A monthly forecast would not show this. At the end of week four the business has $22,100, and by the end of the next month, with more collections in, it would probably show a healthy balance again. The overdraft lives entirely inside one week. That is the whole case for forecasting weekly.
+
+## Turning invoices into weekly receipts
+
+The receipts row is the hardest to get right, and the place most forecasts are too optimistic.
+
+If you have a list of open customer invoices with expected payment dates, total each week with [SUMIFS](/formulas/sumifs/), using the week's start date in the header and the next week's start date as the end:
+
+<Formula>=SUMIFS(Invoices!$D:$D, Invoices!$F:$F, ">="&C$1, Invoices!$F:$F, "<"&D$1)</Formula>
+
+`Invoices!D` holds the amount and `Invoices!F` the expected payment date. The `>=` and `<` pair means a payment on a Monday falls into that week and not the one before, and nothing is counted twice.
+
+Do not use the due date as the expected payment date unless your customers actually pay on time. If they typically pay twelve days late, add twelve days. Look at the last three months of receipts to see the real pattern. An honest receipts line is worth more than every other row put together.
+
+For sales you have not invoiced yet, a collection profile spreads each week's sales across the weeks that follow: for example 60% in the week after invoicing, 30% the week after that, 8% the week after, and 2% that never arrives on time. The four percentages must add to 100%. Check it with a cell that shows the total, so nobody edits one percentage and leaves the forecast quietly losing or creating cash.
+
+<Callout type="warning" title="Payments come in lumps">
+Receipts are usually spread out. Payments are not. Payroll, rent, tax, loan repayments and quarterly bills fall on specific dates. Put each one in the week it actually leaves the bank, not spread evenly across the quarter, or you will average away exactly the week that hurts.
+</Callout>
+
+## A minimum cash buffer
+
+Zero is not a safe target. Payments clear early, customers pay late, and an unexpected bill turns up. Set a minimum cash balance in a labeled cell, say $15,000, and flag any week that falls below it:
+
+<Formula>=IF(C9<$B$2, "Below buffer", "")</Formula>
+
+In the example, week five is below zero and week six, at $7,600, is still below the buffer. Two weeks need action, not one.
+
+Conditional formatting on the closing cash row, red for below zero and amber for below the buffer, makes this visible at a glance.
+
+## What to do with a bad week
+
+The forecast is only useful if it changes a decision. For the week five gap, the options are the usual ones:
+
+- **Bring receipts forward.** Chase the larger overdue invoices now, while there are still four weeks to collect.
+- **Move discretionary payments.** A supplier run can sometimes go a week later by agreement. Payroll and tax cannot.
+- **Arrange funding in advance.** A credit line is far easier to set up in week one, when the bank sees a forecast, than in week five, when the account is already overdrawn.
+
+Do not plan around paying tax late. The penalties and interest usually cost more than the cash problem they solve.
+
+## Keeping it honest
+
+Each week, roll the forecast forward. Replace the week that just ended with actual figures, add a new week at the end, and compare what happened with what you forecast. If receipts keep landing below forecast, the collection assumption is wrong, and every future week is wrong with it.
+
+A variance column per week, actual minus forecast, is the simplest way to see this. After a month you will know how far to trust the numbers.
+
+## Use the template
+
+The free Cash flow forecast template sets up thirteen weekly columns from a start date you enter. Opening cash and your minimum buffer sit on an Assumptions sheet, along with a collection profile that checks it adds to 100%. An Actuals sheet holds what really happened each week and shows the variance against the forecast.
