@@ -105,10 +105,13 @@ function cellResult(v) {
   return v;
 }
 
+const ROW_H = 15;
+
 function setup(ws, widths) {
   ws.views = [{ showGridLines: false, state: 'frozen', ySplit: 1 }];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-  ws.properties.defaultRowHeight = 16;
+  ws.properties.defaultRowHeight = ROW_H;
+  ws.getRow(1).height = 20;
 }
 
 function header(ws, col, text) {
@@ -117,7 +120,7 @@ function header(ws, col, text) {
   c.font = font({ bold: true, color: { argb: WHITE } });
   c.fill = fill(GREEN);
   c.border = box;
-  c.alignment = { vertical: 'middle' };
+  c.alignment = { vertical: 'middle', horizontal: text === '#' ? 'center' : 'left', indent: text === '#' ? 0 : 1 };
 }
 
 /** The page's demo data at A1:D7. */
@@ -131,16 +134,99 @@ function writeData(ws, demo) {
       c.border = box;
       if ((demo.dates || []).includes(j)) c.numFmt = DATE_FMT;
       else if ((demo.money || []).includes(j)) c.numFmt = MONEY_FMT;
-      if (typeof v === 'string') c.alignment = { horizontal: 'left' };
+      c.alignment = { vertical: 'top', horizontal: typeof v === 'string' ? 'left' : 'right', indent: 1, wrapText: true };
     });
+  });
+  // Each data column is as wide as its longest value or header.
+  demo.headers.forEach((h, j) => {
+    const isDate = (demo.dates || []).includes(j);
+    const isMoney = (demo.money || []).includes(j);
+    const lengths = [h.length * 1.1, ...demo.rows.map((row) => shownLength(row[j], isDate, isMoney))];
+    ws.getColumn(j + 1).width = fitWidth(lengths, 10, 30);
   });
 }
 
-/** Number format for a formula's result: dates stay dates, money stays money. */
+/**
+ * Number format for a formula's result. Dates stay dates. A whole number from a
+ * money column keeps the money format; any other whole number gets a thousands
+ * separator; a fraction shows its own decimals, up to two.
+ */
 function resultFormat(demo, formula, value) {
   if (typeof value !== 'number') return undefined;
   if (/^=EOMONTH|EOMONTH\(.*\)\s*\+/.test(formula)) return DATE_FMT;
-  return undefined;
+  const letters = (demo.money || []).map((j) => String.fromCharCode(65 + j));
+  const touchesMoney = letters.some((l) => new RegExp(`\\b${l}\\$?\\d`).test(formula));
+  if (Number.isInteger(value)) return touchesMoney ? MONEY_FMT : '#,##0';
+  const decimals = Math.min(2, (String(value).split('.')[1] || '').length);
+  return decimals === 1 && !touchesMoney ? '#,##0.0' : MONEY_FMT;
+}
+
+/**
+ * Lines a wrapped value needs in a column of the given width. Excel widths are
+ * in digit widths; ordinary Arial text runs a little narrower than digits,
+ * Consolas a little wider.
+ */
+function linesFor(value, width, mono = false) {
+  const perChar = mono ? 1.1 : 0.92;
+  const usable = Math.max(1, width - 3); // less the indent and cell padding
+  return String(value)
+    .split('\n')
+    .reduce((n, part) => n + Math.max(1, Math.ceil((part.length * perChar) / usable)), 0);
+}
+
+/** Make every wrapped cell in a row tall enough to show all of its text. */
+function fitRow(ws, row, cells) {
+  const lines = Math.max(1, ...cells.map(([v, w, mono]) => linesFor(v, w, mono)));
+  if (lines > 1) ws.getRow(row).height = Math.max(16, lines * 13 + 4);
+}
+
+/**
+ * Merge an item's text cells down over the rows its block takes, so a long
+ * task wraps into the block's own rows and the data table beside it keeps its
+ * even row heights. Only if the text needs more lines than the block has does
+ * the block's last row grow.
+ */
+function fitBlock(ws, row, rowsInBlock, cells, cols) {
+  if (rowsInBlock > 1) for (const c of cols) ws.mergeCells(row, c, row + rowsInBlock - 1, c);
+  const lines = Math.max(1, ...cells.map(([v, w, mono]) => linesFor(v, w, mono)));
+  const need = lines * 13 + 4;
+  const have = rowsInBlock * ROW_H;
+  if (need > have) ws.getRow(row + rowsInBlock - 1).height = ROW_H + need - have;
+}
+
+/** Characters a value shows as once formatted, for sizing its column. */
+function shownLength(v, isDate, isMoney) {
+  if (v == null || v === '') return 0;
+  if (typeof v === 'object' && v.error) return String(v.error).length;
+  if (isDate || v instanceof Date) return 12;
+  if (typeof v === 'number') {
+    const digits = String(Math.trunc(Math.abs(v))).length;
+    const commas = Math.floor((digits - 1) / 3);
+    const decimals = isMoney ? 3 : (String(v).split('.')[1] || '').length ? 3 : 0;
+    return digits + commas + decimals + (v < 0 ? 2 : 0);
+  }
+  return String(v).length;
+}
+
+/** A width that fits the longest value plus the cell's indent, within limits. */
+function fitWidth(lengths, min, max) {
+  return Math.min(max, Math.max(min, Math.ceil(Math.max(0, ...lengths) + 4)));
+}
+
+/** Landscape, one page wide, header row repeated on every printed page. */
+function printSetup(ws, lastCol) {
+  ws.pageSetup = {
+    paperSize: 1, // US Letter
+    orientation: 'landscape',
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    horizontalCentered: true,
+    margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 },
+    printTitlesRow: '1:1',
+    printArea: `A1:${String.fromCharCode(64 + lastCol)}${ws.rowCount}`,
+  };
+  ws.headerFooter = { oddFooter: '&L&8Explore Excel  ·  exploreexcel.com&R&8&A  ·  page &P of &N' };
 }
 
 /**
@@ -162,7 +248,8 @@ function writeFormula(ws, row, col, formula, rows, numFmt) {
     for (let j = 0; j < width; j++) {
       const c = ws.getCell(row + i, col + j);
       c.font = font();
-      c.alignment = { horizontal: 'left', vertical: 'top' };
+      const v = rows[i][j];
+      c.alignment = { vertical: 'top', horizontal: typeof v === 'number' ? 'right' : 'left', indent: 1, wrapText: typeof v === 'string' };
       if (numFmt) c.numFmt = numFmt;
     }
   }
@@ -172,9 +259,64 @@ function text(ws, row, col, value, opts = {}) {
   const c = ws.getCell(row, col);
   c.value = value;
   c.font = font(opts.font);
-  c.alignment = { wrapText: true, vertical: 'top', ...(opts.align || {}) };
+  c.alignment = { wrapText: true, vertical: 'top', horizontal: 'left', indent: 1, ...(opts.align || {}) };
   if (opts.fill) c.fill = fill(opts.fill);
   return c;
+}
+
+const EX_W = [16, 16, 16, 14, 3, 32, 18, 60];
+const XS_W = [16, 16, 16, 14, 3, 5, 50, 12, 24];
+const AN_W = [16, 16, 16, 14, 3, 5, 50, 58, 18];
+
+/** A last sheet in the same layout as the templates' Read me. */
+function readMe(wb, fm, slug, count) {
+  const ws = wb.addWorksheet('Read me', { properties: { tabColor: { argb: MUTED } } });
+  ws.views = [{ showGridLines: false }];
+  const WIDTH = 95;
+  ws.getColumn(1).width = WIDTH;
+  const t = ws.getCell(1, 1);
+  t.value = `${fm.name} practice workbook`;
+  t.font = font({ size: 15, bold: true, color: { argb: GREEN_DK } });
+  ws.getRow(1).height = 24;
+  const sub = ws.getCell(2, 1);
+  sub.value = `Explore Excel  ·  exploreexcel.com/formulas/${slug}/`;
+  sub.font = font({ italic: true, color: { argb: MUTED } });
+
+  // Dynamic array functions are listed on the page as Excel 365 and 2021; spell
+  // out the later versions here too.
+  const versions = (fm.versions || []).some((v) => /365/.test(v))
+    ? 'Excel 365, Excel 2021 and later, and Excel for the web'
+    : (fm.versions || []).join(', ');
+  const sections = [
+    ['What this is', `The data and worked examples from the ${fm.name} page on exploreexcel.com, plus ${count} exercises on the same data. The data starts in A1, so every formula on the page works here exactly as written.`],
+    ['The sheets', 'Examples shows each example from the page with its live result and the formula beside it. Exercises gives you a task and a cream cell to type your own formula in. Answers has one formula that works for each task, with its result.'],
+    ['Checking your answer', 'Type your formula in the cream cell in column I of Exercises. Column H says Correct when your result matches the Answers sheet and Try again when it does not. A task that returns a list only needs its first value to match. There is often more than one right formula.'],
+    ['Changing the data', 'Change any value in A2:D7 and the results update. Each sheet has its own copy of the data, so if you change it on Exercises, make the same change on Answers, or the check will say Try again.'],
+  ];
+  if (versions && !/^All versions$/i.test(versions)) {
+    sections.push(['Excel version', `${fm.name} works in ${versions}. In older versions it shows #NAME?, and the Answers sheet will show #NAME? too.`]);
+  }
+  let r = 4;
+  for (const [h, body] of sections) {
+    const hc = ws.getCell(r, 1);
+    hc.value = h;
+    hc.font = font({ size: 11, bold: true, color: { argb: GREEN_DK } });
+    const bc = ws.getCell(r + 1, 1);
+    bc.value = body;
+    bc.font = font();
+    bc.alignment = { wrapText: true, vertical: 'top' };
+    ws.getRow(r + 1).height = Math.max(16, linesFor(body, WIDTH) * 13 + 4);
+    r += 3;
+  }
+  ws.pageSetup = {
+    paperSize: 1,
+    orientation: 'portrait',
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    margins: { left: 0.6, right: 0.6, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 },
+    printArea: `A1:A${r}`,
+  };
 }
 
 /** Rows each item takes: its result height, plus one blank row after. */
@@ -197,29 +339,41 @@ async function build(slug, fm) {
 
   // ----- Examples -----
   const ex = wb.addWorksheet('Examples', { properties: { tabColor: { argb: GREEN } } });
-  setup(ex, [16, 16, 16, 14, 3, 30, 20, 64]);
+  setup(ex, EX_W);
   writeData(ex, demo);
   header(ex, 6, 'Example from the page');
   header(ex, 7, 'Result');
   header(ex, 8, 'Formula');
-  let r = 2;
-  for (const p of demo.presets) {
+  const presets = demo.presets.map((p) => {
     const rows = engineRows(sheet, p.formula);
     if (!rows) throw new Error(`${slug}: engine can't evaluate ${p.formula}`);
+    return { ...p, rows, fmt: resultFormat(demo, p.formula, rows[0][0]) };
+  });
+  // The Result column fits its longest value, up to a point; longer text wraps.
+  const resultW = fitWidth(
+    presets.flatMap((p) => p.rows.flat().map((v) => shownLength(v, p.fmt === DATE_FMT, p.fmt === MONEY_FMT))),
+    14, 30,
+  );
+  ex.getColumn(7).width = resultW;
+  let r = 2;
+  for (const p of presets) {
+    const n = blockHeight(p.rows);
     text(ex, r, 6, p.label);
-    writeFormula(ex, r, 7, p.formula, rows, resultFormat(demo, p.formula, rows[0][0]));
+    writeFormula(ex, r, 7, p.formula, p.rows, p.fmt);
     text(ex, r, 8, p.formula, { font: { name: 'Consolas', color: { argb: MUTED } } });
-    r += blockHeight(rows);
+    const single = p.rows.length === 1 && p.rows[0].length === 1;
+    const cells = [[p.label, EX_W[5]], [p.formula, EX_W[7], true]];
+    if (single && typeof p.rows[0][0] === 'string') cells.push([p.rows[0][0], resultW]);
+    fitBlock(ex, r, n, cells, single ? [6, 7, 8] : [6, 8]);
+    r += n;
   }
-  r++;
-  text(ex, r, 6, `This is the data from the ${fm.name} page on exploreexcel.com. Change any number in A2:D7 and every result updates. The Exercises sheet has tasks to try on the same data.`, { font: { color: { argb: MUTED } } });
-  ex.getRow(r).height = 54;
+  printSetup(ex, 8);
 
   // ----- Exercises and Answers -----
   const xs = wb.addWorksheet('Exercises', { properties: { tabColor: { argb: GREEN_DK } } });
   const an = wb.addWorksheet('Answers', { properties: { tabColor: { argb: MUTED } } });
   for (const ws of [xs, an]) {
-    setup(ws, [16, 16, 16, 14, 3, 5, 52, 12, 22, 18, 18, 18]);
+    setup(ws, XS_W);
     writeData(ws, demo);
     header(ws, 6, '#');
   }
@@ -238,7 +392,7 @@ async function build(slug, fm) {
       console.warn(`  ! ${slug} #${i + 1}: engine gives ${JSON.stringify(eng)}, answer is ${JSON.stringify(rows)}`);
     }
     for (const ws of [xs, an]) {
-      text(ws, r, 6, i + 1, { align: { horizontal: 'center' } });
+      text(ws, r, 6, i + 1, { align: { horizontal: 'center', indent: 0 } });
       text(ws, r, 7, e.task);
     }
     const fmt = resultFormat(demo, e.formula, rows[0][0]);
@@ -258,10 +412,12 @@ async function build(slug, fm) {
 
     // Answers: the formula as text, and live.
     text(an, r, 8, e.formula, { font: { name: 'Consolas', color: { argb: MUTED } } });
-    an.getColumn(8).width = 58;
     writeFormula(an, r, 9, e.formula, rows, fmt);
-
-    r += blockHeight(rows);
+    xs.getCell(r, 8).alignment = { horizontal: 'center', vertical: 'top' };
+    const n = blockHeight(rows);
+    fitBlock(xs, r, n, [[e.task, XS_W[6]]], [6, 7]);
+    fitBlock(an, r, n, [[e.task, AN_W[6]], [e.formula, AN_W[7], true]], [6, 7, 8]);
+    r += n;
   });
 
   xs.addConditionalFormatting({
@@ -275,8 +431,30 @@ async function build(slug, fm) {
   });
 
   r++;
-  text(xs, r, 7, 'Type a formula in the cream cell in column I. Column H says Correct when your result matches the Answers sheet. A list only needs its first value to match. There is often more than one right formula.', { font: { color: { argb: MUTED } } });
-  xs.getRow(r).height = 42;
+  const tip = 'Type your formula in the cream cell in column I. Column H says Correct when your result matches the Answers sheet. More on the Read me sheet.';
+  xs.mergeCells(r, 7, r, 9);
+  text(xs, r, 7, tip, { font: { italic: true, color: { argb: MUTED } } });
+  fitRow(xs, r, [[tip, XS_W[6] + XS_W[7] + XS_W[8]]]);
+  an.getColumn(8).width = AN_W[7];
+  // Result columns on Answers, and the columns an answer spills into on
+  // Exercises, fit the longest value they hold.
+  const spill = [];
+  exercises.forEach((e) => {
+    const rows = asRows(e.answer);
+    const fmt = resultFormat(demo, e.formula, rows[0][0]);
+    rows.forEach((row) => row.forEach((v, k) => {
+      (spill[k] = spill[k] || []).push(shownLength(v, fmt === DATE_FMT, fmt === MONEY_FMT));
+    }));
+  });
+  spill.forEach((lengths, k) => {
+    an.getColumn(9 + k).width = fitWidth(lengths, 14, 30);
+    xs.getColumn(9 + k).width = k === 0 ? XS_W[8] : fitWidth(lengths, 12, 30);
+    if (k > 0) header(an, 9 + k, '');
+  });
+  printSetup(xs, 8 + Math.max(1, spill.length));
+  printSetup(an, 8 + Math.max(1, spill.length));
+
+  readMe(wb, fm, slug, exercises.length);
 
   const file = path.join(OUT, `${slug}-practice.xlsx`);
   await wb.xlsx.writeFile(file);
