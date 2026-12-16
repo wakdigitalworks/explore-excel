@@ -121,7 +121,7 @@ const head = (opts = {}) => ({ name: HEAD_FONT, size: 10, bold: true, color: { a
  * Must be called before any cell is written -- assigning ws.columns afterwards
  * rebuilds the column collection.
  */
-function setup(ws, { widths, freeze = [0, 0], landscape = false }) {
+function setup(ws, { widths, freeze = [0, 0], landscape = false, titleRow = 0 }) {
   ws.columns = widths.map((w) => ({ width: w }));
   ws.views = [
     {
@@ -141,6 +141,8 @@ function setup(ws, { widths, freeze = [0, 0], landscape = false }) {
     horizontalCentered: true,
     margins: { left: 0.4, right: 0.4, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 },
   };
+  // Long tables repeat their header row on every printed page.
+  if (titleRow) ws.pageSetup.printTitlesRow = `${titleRow}:${titleRow}`;
   ws.headerFooter = { oddFooter: '&L&9Explore Excel&R&9Page &P of &N' };
 }
 
@@ -386,7 +388,7 @@ async function budgetPlanner() {
 
   // --- Transactions -----------------------------------------------
   const ts = wb.addWorksheet('Transactions', { properties: { tabColor: { argb: GREEN } } });
-  setup(ts, { widths: [15, 36, 24, 14, 20], freeze: [0, 5] });
+  setup(ts, { widths: [15, 36, 24, 14, 20], freeze: [0, 4], titleRow: 4 });
   titleBlock(ts, 1, 'Transactions', 'Log every payment here. The Budget sheet reads from it.', 5);
   headerRow(ts, 4, ['Date', 'Description', 'Category', 'Amount', 'Paid by']);
 
@@ -660,7 +662,7 @@ async function invoice() {
 
   // --- Invoice log ------------------------------------------------
   const log = wb.addWorksheet('Invoice log', { properties: { tabColor: { argb: GREEN_DK } } });
-  setup(log, { widths: [18, 32, 15, 15, 15, 14], freeze: [0, 7] });
+  setup(log, { widths: [18, 32, 15, 15, 15, 14], freeze: [0, 7], titleRow: 7 });
   titleBlock(log, 1, 'Invoice log', 'One row per invoice sent', 6);
 
   const LOG_FIRST = 8;
@@ -1413,6 +1415,7 @@ function methodSheet(wb, name, orderColumn, tint) {
       .concat(Array(nd).fill(12)).concat([13, 12, 13, 11]).concat(Array(nd).fill(7)),
     freeze: [2, S.head],
     landscape: true,
+    titleRow: S.head,
   });
 
   titleBlock(ws, 1, `${name} method`, 'Every month, every debt, to the dollar', S.flagCol + nd - 1);
@@ -1892,7 +1895,7 @@ async function purchaseOrder() {
 
   // ---------------- PO Log ----------------
   const lg = wb.addWorksheet('PO Log', { properties: { tabColor: { argb: GREEN_DK } } });
-  setup(lg, { widths: [12, 22, 11, 11, 13, 12, 13, 11, 15, 2, 14], freeze: [2, PO.logHead] });
+  setup(lg, { widths: [12, 22, 11, 11, 13, 12, 13, 11, 15, 2, 14], freeze: [2, PO.logHead], titleRow: PO.logHead });
   titleBlock(lg, 1, 'Purchase Order Log', 'Aging runs from the expected delivery date', 11);
 
   lg.getCell(PO.logToday, 1).value = "Today's date";
