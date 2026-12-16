@@ -160,7 +160,8 @@ export default async function FormulaPage({ params }: Params) {
               <div>
                 <div className="dl-t">Practice file — {f.name}</div>
                 <div className="dl-s">
-                  The same data as above, plus exercises with answers on a second sheet.
+                  The same data and examples as above, plus exercises that check
+                  your answer as you type, and an answer sheet.
                 </div>
               </div>
               <a className="btn btn-p" href={f.practiceFile}>

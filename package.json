@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "build:templates": "node scripts/build-templates.js",
+    "build:practice": "node scripts/build-practice-files.js",
     "verify:templates": "powershell -ExecutionPolicy Bypass -NoProfile -File scripts/verify-templates.ps1",
     "verify:budget": "powershell -ExecutionPolicy Bypass -NoProfile -File scripts/verify-budget.ps1",
     "verify:debt": "powershell -ExecutionPolicy Bypass -NoProfile -File scripts/verify-debt.ps1",
