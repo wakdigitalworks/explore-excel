@@ -4,14 +4,17 @@ import { useState } from 'react';
 import Link from 'next/link';
 import type { Template } from '@/lib/templates';
 
+/** The card needs no long description; that lives on each template's own page. */
+export type TemplateCard = Omit<Template, 'description'>;
+
 interface Props {
-  templates: Template[];
+  templates: TemplateCard[];
   categories: string[];
 }
 
 export default function TemplateBrowser({ templates, categories }: Props) {
   const [active, setActive] = useState('All');
-  const [wanted, setWanted] = useState<Template | null>(null);
+  const [wanted, setWanted] = useState<TemplateCard | null>(null);
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
@@ -20,7 +23,7 @@ export default function TemplateBrowser({ templates, categories }: Props) {
   const visible =
     active === 'All' ? templates : templates.filter((t) => t.category === active);
 
-  function requestDownload(t: Template) {
+  function requestDownload(t: TemplateCard) {
     setWanted(t);
     setStatus('idle');
     setError('');
@@ -75,7 +78,7 @@ export default function TemplateBrowser({ templates, categories }: Props) {
               <span className="tpl-diff">{t.difficulty}</span>
             </div>
             <h3>{t.title}</h3>
-            <p>{t.description}</p>
+            <p>{t.summary}</p>
             <div className="tpl-meta">
               <span>{t.sheets} sheets</span>
               <span aria-hidden="true">·</span>
