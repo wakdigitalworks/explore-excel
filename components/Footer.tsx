@@ -57,7 +57,9 @@ export default function Footer() {
         ))}
       </div>
       <div className="shell foot-btm">
-        © {new Date().getFullYear()} Explore Excel. Not affiliated with Microsoft.
+        © {new Date().getFullYear()} Explore Excel, a{' '}
+        <a href="https://wakdigitalworks.com/">WAK Digital Works</a> product. Built by Waseem
+        Ahmad Khan, ACCA. Not affiliated with Microsoft.
       </div>
     </footer>
   );
