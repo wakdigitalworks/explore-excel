@@ -17,9 +17,33 @@ export interface Template {
  */
 export const TEMPLATES: Template[] = [
   {
+    slug: 'profit-and-loss-statement',
+    title: 'Profit and loss statement',
+    summary: 'Twelve-month P&L with margins, a month-in-focus summary and quarterly totals',
+    description:
+      'A free monthly profit and loss statement template for Excel, with gross profit, EBITDA, net profit and margins calculated for every month. Type each month\'s revenue, cost of sales, operating expenses, depreciation, interest and tax in the blue cells, and every total, margin and % of revenue follows, with losses shown in red. A summary sheet shows any month you pick beside the year to date and the full year, with a quarterly view and checks that confirm the totals agree.',
+    category: 'Accounting',
+    difficulty: 'Beginner',
+    sheets: 4,
+    formulas: ['INDEX', 'MATCH', 'SUM', 'IFERROR'],
+    file: '/downloads/profit-and-loss-statement.xlsx',
+  },
+  {
+    slug: 'annual-business-budget',
+    title: 'Annual business budget',
+    summary: 'Build next year\'s budget from sales, headcount and costs, by month and department',
+    description:
+      'A free annual business budget template for Excel that builds twelve months of revenue, payroll and costs into a budgeted profit and loss. Enter units and prices for each revenue line, roles with salaries and start dates, and every other cost with its department. Revenue follows a seasonal pattern you set, payroll starts in the month a hire joins, and each expense is budgeted monthly, annually, as a % of revenue or as a one-off. A summary gives the year by quarter and the cost and headcount of each department, ready to track against actuals in the budget vs actual template.',
+    category: 'Finance',
+    difficulty: 'Intermediate',
+    sheets: 7,
+    formulas: ['SUMIFS', 'SUMPRODUCT', 'ROUND', 'IF'],
+    file: '/downloads/annual-business-budget.xlsx',
+  },
+  {
     slug: 'purchase-order',
     title: 'Purchase order',
-    summary: 'A sendable PO, plus a log that ages every order you have raised',
+    summary: 'Printable purchase order with sales tax, plus a log that tracks late deliveries',
     description:
       'Your details and tax rate go in once, then each order needs only a PO number, a vendor and its line items — quantity times unit price, sales tax and the total all calculate, and the page prints to one sheet. The log is the half that matters: add a row as you send each order, enter what arrives against it, and Days late and Delivery status maintain themselves. It is the payables mirror of the invoice register, aging what you have committed to spend rather than what you are owed.',
     category: 'Accounting',
@@ -31,7 +55,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'debt-payoff-calculator',
     title: 'Debt payoff calculator',
-    summary: 'Snowball against avalanche, with the interest each one costs',
+    summary: 'Snowball against avalanche, with the debt-free date and interest each one costs',
     description:
       'Enter up to five debts with balance, rate and minimum payment, then the extra you can afford each month. Two full schedules build themselves — snowball paying the smallest balance first, avalanche the highest rate first — and the comparison shows months to clear, the debt-free date and the interest each method costs. When a debt clears, its minimum rolls into the next one, and any money left over in the month it clears goes straight to the next debt in line.',
     category: 'Personal finance',
@@ -43,7 +67,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'personal-budget-planner',
     title: 'Personal budget planner',
-    summary: 'A full year of income against spending, month by month',
+    summary: 'A full year of household income and spending, with a running balance',
     description:
       'Twelve months across, income and seventeen spending lines down, grouped into housing, food, transport, debt, savings and discretionary. Each month shows its own surplus or deficit, and a running balance carries it forward so a good January is visibly still covering you in June. The summary re-reads for any month you pick, using INDEX and MATCH rather than XLOOKUP so it opens in every version of Excel.',
     category: 'Personal finance',
@@ -55,7 +79,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'monthly-budget-planner',
     title: 'Monthly budget tracker',
-    summary: 'Track one month against plan, from a logged transaction list',
+    summary: 'One month of spending against plan, from a simple transaction log',
     description:
       'Enter what you plan to spend by category, then log transactions as they happen. Budgeted, actual, variance and percentage used fill in on their own, and a category turns amber at ninety percent and red once you pass it. Category names come from a dropdown, so a typo cannot quietly split one category into two.',
     category: 'Personal finance',
@@ -67,7 +91,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'invoice-template',
     title: 'Invoice template',
-    summary: 'Printable invoice with sales tax and an outstanding-balance log',
+    summary: 'Printable invoice with sales tax and due dates, plus a log of what you are owed',
     description:
       'Your business details go in once on the Settings sheet and flow onto every invoice. Line items total themselves, sales tax calculates from a rate you control, and the due date follows your payment terms. A separate log tracks what has been sent and shows what you are still owed.',
     category: 'Accounting',
@@ -79,7 +103,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'project-tracker-gantt',
     title: 'Project tracker with Gantt',
-    summary: 'A Gantt chart drawn entirely by conditional formatting',
+    summary: 'Tasks and dates on a Gantt chart that redraws itself when a date changes',
     description:
       'Tasks, owners, dates and progress on the left; a six-week timeline on the right. There are no shapes and nothing is drawn by hand — each timeline cell fills itself when its date falls inside a task, so changing a date redraws the chart instantly. Weekends shade automatically and completed tasks turn green.',
     category: 'Operations',
@@ -91,7 +115,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'attendance-tracker',
     title: 'Attendance and leave tracker',
-    summary: 'A month of attendance codes that count themselves',
+    summary: 'A month of staff attendance codes that total per person and per team',
     description:
       'One row per person, one column per day, and seven attendance codes entered from a dropdown so nothing is ever mistyped. Each code totals per person on the right and across the team on the summary sheet. Change the month in one cell and every column heading follows.',
     category: 'HR',
@@ -103,7 +127,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'cash-flow-forecast',
     title: 'Cash flow forecast',
-    summary: '13-week rolling forecast with actual against forecast',
+    summary: '13-week rolling cash forecast with a buffer alert and actual against forecast',
     description:
       'A rolling thirteen-week cash forecast with opening balance, receipts, payments and a running closing position, flagged whenever it drops below the cash buffer you set. An Actuals sheet takes the real closing balance for each week and shows the variance against the forecast, so you can see where it drifted and why.',
     category: 'Finance',
@@ -115,7 +139,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'budget-vs-actual',
     title: 'Budget vs actual',
-    summary: 'Department-level tracking with variance analysis',
+    summary: 'Budget against actual by department and month, with variance flags',
     description:
       'Compare budget against actual by department and month, with absolute and percentage variance. A dashboard shows year to date by department and the full year by category, and flags anything over or under by more than a tolerance you set.',
     category: 'Finance',
@@ -127,7 +151,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'bank-reconciliation',
     title: 'Bank reconciliation',
-    summary: 'Match statement lines against your ledger',
+    summary: 'Match the bank statement to your ledger and build the reconciliation',
     description:
       'Paste the bank statement on one sheet and the ledger on another. Each line is matched one to one on amount, so two payments of the same amount cannot both clear against one statement line. Unmatched lines are flagged, and the reconciliation statement works from the opening balance to deposits in transit and outstanding checks.',
     category: 'Accounting',
@@ -139,7 +163,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'inventory-tracker',
     title: 'Inventory tracker',
-    summary: 'Stock levels, reorder points and valuation',
+    summary: 'Stock in and out by SKU, with reorder alerts and inventory value',
     description:
       'Track opening quantity, receipts, issues and reorder point by SKU. Closing quantity and value calculate on each row, items at or below their reorder point are flagged, and the summary totals inventory value on a periodic basis.',
     category: 'Operations',
@@ -151,7 +175,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'invoice-register',
     title: 'Invoice register',
-    summary: 'Aging buckets and follow-up dates',
+    summary: 'Receivables aged into 30, 60 and 90-day buckets, with follow-up dates',
     description:
       'A receivables register with automatic aging into current, 30, 60 and 90-plus day buckets, plus a follow-up date column that flags what needs chasing this week.',
     category: 'Accounting',
@@ -163,7 +187,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'kpi-dashboard',
     title: 'KPI dashboard',
-    summary: 'Summary tables driven by a single data tab',
+    summary: 'A one-page KPI dashboard driven by a single data sheet',
     description:
       'A one-page dashboard where every figure reads from one clean data sheet: headline totals, revenue by region and channel, and a month-by-month table for the year you pick. Change the data and the whole dashboard updates. Built to be handed to someone else without breaking, and ready for charts on top of the summary tables.',
     category: 'Reporting',
@@ -175,7 +199,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'timesheet',
     title: 'Timesheet and overtime',
-    summary: 'Hours, overtime rules and cost by project',
+    summary: 'Weekly hours with overtime rules, night shifts and cost by project',
     description:
       'Weekly timesheet that handles night shifts past midnight, applies overtime either weekly over 40 hours or daily over a set number of hours, splits hours by project code and costs standard and overtime hours at your hourly rate.',
     category: 'HR',
@@ -187,7 +211,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'loan-amortization',
     title: 'Loan amortization',
-    summary: 'Full repayment schedule with extra payments',
+    summary: 'Full loan repayment schedule, with the effect of extra payments',
     description:
       'Generate a complete repayment schedule from principal, rate and term. Add a fixed extra payment each month and see the effect on interest paid and the payoff date.',
     category: 'Finance',
@@ -199,7 +223,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'accounts-payable-register',
     title: 'Accounts payable register',
-    summary: 'Due dates, aging, a duplicate bill check and vendor statement matching',
+    summary: 'Bills aged by due date, with a duplicate invoice check and vendor statement match',
     description:
       'Enter each bill with its payment terms and the due date, days overdue and aging bucket calculate. Every bill is compared with every other one, so the same invoice entered twice is flagged even when the number was typed two different ways. An aging grid totals by vendor, and a statement check matches a vendor statement to your register line by line and explains the difference.',
     category: 'Accounting',
@@ -235,7 +259,7 @@ export const TEMPLATES: Template[] = [
   {
     slug: 'audit-sample-selector',
     title: 'Audit sample selector',
-    summary: 'Key items plus a random sample you can reproduce',
+    summary: 'Key items plus a random audit sample that a reviewer can reproduce',
     description:
       'Paste a population of up to 2,000 transactions. Every item above your threshold is selected as a key item, and a random sample of the size you choose is drawn from the rest. The selection uses a seed instead of RAND, so it does not move while you test and a reviewer can reproduce it. Coverage and exceptions are summarized for the working papers.',
     category: 'Accounting',

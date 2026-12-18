@@ -2988,6 +2988,991 @@ async function auditSample() {
 }
 
 // ---------------------------------------------------------------
+// 12. Profit and loss statement
+// Third-batch templates (finance): the P&L and the annual business budget.
+// They share one line structure, so last year's P&L and next year's budget
+// read side by side.
+// ---------------------------------------------------------------
+
+const PL_START = 46023; // 1 January 2026
+const PL_FOCUS = 46296; // 1 October 2026, the month the Summary opens on
+
+/** Sales seasonality used to generate the sample year. */
+const PL_SEASON = [0.74, 0.8, 0.95, 1.0, 1.04, 1.08, 1.02, 0.98, 1.04, 1.08, 1.16, 1.11];
+const r10 = (v) => Math.round(v / 10) * 10;
+
+function plSample() {
+  const product = PL_SEASON.map((s) => r10(62000 * s));
+  const service = PL_SEASON.map((s, m) => r10(18500 * (0.94 + 0.06 * s) + (m >= 6 ? 600 : 0)));
+  const other = PL_SEASON.map((_, m) => [1150, 1080, 1220, 1190, 1260, 1240, 1180, 1210, 1300, 1270, 1350, 1420][m]);
+  const revenue = product.map((v, m) => v + service[m] + other[m]);
+
+  const lines = {
+    'Product sales': product,
+    'Service revenue': service,
+    'Other revenue': other,
+    'Materials and products': product.map((v) => r10(v * 0.38)),
+    'Direct labor': service.map((v) => r10(v * 0.22)),
+    'Freight and shipping': product.map((v) => r10(v * 0.03)),
+    'Merchant and platform fees': revenue.map((v) => r10(v * 0.025)),
+    'Salaries and wages': PL_SEASON.map((_, m) => (m >= 6 ? 22400 : 21500)),
+    'Payroll taxes and benefits': PL_SEASON.map((_, m) => r10((m >= 6 ? 22400 : 21500) * 0.18)),
+    'Rent': Array(12).fill(4800),
+    'Utilities': [890, 860, 760, 680, 640, 720, 810, 830, 700, 660, 760, 880],
+    'Marketing and advertising': [2200, 2200, 2500, 2500, 2500, 2600, 2500, 2400, 2800, 3200, 4800, 3600],
+    'Software and subscriptions': PL_SEASON.map((_, m) => (m >= 3 ? 1180 : 1150)),
+    'Professional fees': [900, 900, 4200, 900, 900, 900, 900, 900, 900, 900, 900, 1600],
+    'Insurance': Array(12).fill(1050),
+    'Travel': [600, 750, 980, 820, 1100, 860, 640, 700, 1050, 1180, 940, 720],
+    'Office and supplies': [380, 340, 410, 360, 390, 350, 370, 420, 380, 360, 400, 450],
+    'Repairs and maintenance': [300, 300, 300, 300, 300, 300, 300, 1900, 300, 300, 300, 300],
+    'Other expenses': [420, 400, 440, 410, 430, 420, 450, 410, 430, 440, 460, 480],
+    'Depreciation and amortization': Array(12).fill(1600),
+    'Interest expense': PL_SEASON.map((_, m) => 520 - m * 5),
+  };
+
+  // Income tax: an estimated 21% of each month's profit before tax, the way a
+  // monthly tax provision is usually booked. Loss months book a credit.
+  const sum = (names, m) => names.reduce((t, n) => t + lines[n][m], 0);
+  lines['Income tax'] = PL_SEASON.map((_, m) => {
+    const pbt = sum(PL_LAYOUT.revenue, m) - sum(PL_LAYOUT.cogs, m) - sum(PL_LAYOUT.opex, m)
+      - lines['Depreciation and amortization'][m] - lines['Interest expense'][m];
+    return r10(pbt * 0.21);
+  });
+  return lines;
+}
+
+const PL_LAYOUT = {
+  revenue: ['Product sales', 'Service revenue', 'Other revenue'],
+  cogs: ['Materials and products', 'Direct labor', 'Freight and shipping', 'Merchant and platform fees'],
+  opex: ['Salaries and wages', 'Payroll taxes and benefits', 'Rent', 'Utilities',
+    'Marketing and advertising', 'Software and subscriptions', 'Professional fees', 'Insurance',
+    'Travel', 'Office and supplies', 'Repairs and maintenance', 'Other expenses'],
+};
+
+/** The operating expense lines both workbooks use, below payroll. */
+const OPEX_LINES = PL_LAYOUT.opex.slice(2);
+
+/**
+ * Writes a twelve-month statement grid: bands, input or linked lines, totals,
+ * profit lines and margin rows. Shared by the P&L and the budget so the two
+ * look and read the same.
+ *
+ * spec rows:
+ *   { band: 'REVENUE' }
+ *   { key, label, values }          an input line (blue)
+ *   { key, label, month: (L, k) => formula }   a linked line (black)
+ *   { key, label, total: true, month }          a green total
+ *   { key, label, profit: true, month }         a mint profit line
+ *   { key, label, margin: [numKey, denKey] }    a percentage row
+ */
+function statementGrid(ws, spec, { head, first, firstMonthCol, revenueKey }) {
+  const mCols = Array.from({ length: 12 }, (_, k) => firstMonthCol + k);
+  const yearCol = firstMonthCol + 12;
+  const pctCol = yearCol + 1;
+  const C = col(firstMonthCol);
+  const N = col(firstMonthCol + 11);
+  const Y = col(yearCol);
+  const rowOf = {};
+  let r = first;
+  for (const s of spec) {
+    s.row = r;
+    if (s.key) rowOf[s.key] = r;
+    r++;
+  }
+  const lastRow = r - 1;
+  const revRow = () => rowOf[revenueKey];
+
+  // Plain line rows get alternating paper banding within each run of lines.
+  let runStart = null;
+  const flush = (end) => {
+    if (runStart !== null) {
+      const fm = {};
+      for (let c = firstMonthCol; c <= yearCol; c++) fm[c] = USD;
+      fm[pctCol] = PCT;
+      bodyBlock(ws, runStart, end, 1, pctCol, fm);
+    }
+    runStart = null;
+  };
+  for (const s of spec) {
+    const isLine = s.values || (s.month && !s.total && !s.profit);
+    if (isLine && runStart === null) runStart = s.row;
+    if (!isLine) flush(s.row - 1);
+  }
+  flush(lastRow);
+
+  for (const s of spec) {
+    const row = s.row;
+    if (s.band) {
+      bandRow(ws, row, s.band, pctCol);
+      continue;
+    }
+    ws.getCell(row, 1).value = s.label;
+    if (s.margin) {
+      const [a, b] = s.margin;
+      for (const c of [...mCols, yearCol]) {
+        const L = col(c);
+        ws.getCell(row, c).value = { formula: `IFERROR(${L}${rowOf[a]}/${L}${rowOf[b]},0)` };
+      }
+      for (let c = 1; c <= pctCol; c++) {
+        const cell = ws.getCell(row, c);
+        cell.font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+        cell.border = box;
+        if (c >= firstMonthCol && c <= yearCol) cell.numFmt = PCT;
+      }
+      ws.addConditionalFormatting({
+        ref: `${C}${row}:${Y}${row}`,
+        rules: [{ type: 'cellIs', operator: 'lessThan', formulae: ['0'], priority: 1,
+          style: { font: { color: { argb: RED }, bold: true } } }],
+      });
+      continue;
+    }
+    mCols.forEach((c, k) => {
+      const cell = ws.getCell(row, c);
+      if (s.values) {
+        cell.value = s.values[k];
+        cell.font = { name: BODY_FONT, size: 10, color: { argb: INPUT } };
+      } else {
+        cell.value = { formula: s.month(col(c), k, rowOf) };
+      }
+      cell.numFmt = USD;
+    });
+    ws.getCell(row, yearCol).value = { formula: s.year ? s.year(rowOf) : `SUM(${C}${row}:${N}${row})` };
+    ws.getCell(row, pctCol).value = { formula: `IFERROR(${Y}${row}/${Y}$${revRow()},0)` };
+    ws.getCell(row, pctCol).numFmt = PCT;
+    if (s.total) {
+      const fm = {};
+      for (let c = firstMonthCol; c <= yearCol; c++) fm[c] = USD;
+      fm[pctCol] = PCT;
+      totalRow(ws, row, 1, pctCol, fm);
+    } else if (s.profit) {
+      for (let c = 1; c <= pctCol; c++) {
+        const cell = ws.getCell(row, c);
+        cell.font = { name: HEAD_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
+        cell.fill = fill(MINT);
+        cell.border = box;
+        if (c >= firstMonthCol && c <= yearCol) cell.numFmt = USD;
+      }
+      ws.getRow(row).height = 18;
+    } else {
+      ws.getCell(row, yearCol).font = { name: BODY_FONT, size: 10, bold: true, color: { argb: INK } };
+    }
+    if (s.total || s.profit) {
+      ws.addConditionalFormatting({
+        ref: `${C}${row}:${Y}${row}`,
+        rules: [{ type: 'cellIs', operator: 'lessThan', formulae: ['0'], priority: 1,
+          style: { font: { color: { argb: s.total ? 'FFFFC9C9' : RED }, bold: true } } }],
+      });
+    }
+  }
+
+  return { rowOf, lastRow, yearCol, pctCol, C, N, Y };
+}
+
+/** Header row whose month cells are dates driven from a start-month cell. */
+function monthHeader(ws, row, firstLabels, firstMonthCol, startRef, trailing) {
+  headerRow(ws, row, firstLabels);
+  for (let k = 0; k < 12; k++) {
+    const c = ws.getCell(row, firstMonthCol + k);
+    c.value = {
+      formula: k === 0
+        ? `DATE(YEAR(${startRef}),MONTH(${startRef}),1)`
+        : `EDATE(${col(firstMonthCol + k - 1)}${row},1)`,
+    };
+    c.numFmt = 'mmm-yy';
+    c.font = head();
+    c.fill = fill(GREEN);
+    c.border = box;
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+  }
+  trailing.forEach((t, i) => {
+    const c = ws.getCell(row, firstMonthCol + 12 + i);
+    c.value = t;
+    c.font = head();
+    c.fill = fill(GREEN);
+    c.border = box;
+    c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  });
+  ws.getRow(row).height = 24;
+}
+
+/** A Settings-style block: Setting, Value, What it does. */
+function settingsRows(ws, firstRow, rows) {
+  headerRow(ws, firstRow - 1, ['Setting', 'Value', 'What it does']);
+  rows.forEach(([text, value, fmt, help], i) => {
+    const r = firstRow + i;
+    label(ws, r, 1, text);
+    ws.getCell(r, 2).value = value;
+    ws.getCell(r, 3).value = help;
+  });
+  bodyBlock(ws, firstRow, firstRow + rows.length - 1, 1, 3);
+  rows.forEach(([, , fmt], i) => {
+    const r = firstRow + i;
+    ws.getCell(r, 1).font = body();
+    markInput(ws, r, 2);
+    if (fmt) ws.getCell(r, 2).numFmt = fmt;
+    ws.getCell(r, 2).alignment = { horizontal: fmt ? 'right' : 'left' };
+    ws.getCell(r, 3).font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+    ws.getCell(r, 3).alignment = { wrapText: true, vertical: 'middle' };
+  });
+}
+
+const PL = { company: 5, start: 6, head: 7, first: 8 };
+
+async function profitAndLoss() {
+  setTheme('house');
+  const wb = new ExcelJS.Workbook();
+  const SAMPLE = plSample();
+
+  readMe(wb,
+    'A monthly profit and loss statement for one financial year. Revenue, cost of sales and operating expenses go in month by month; gross profit, EBITDA, operating profit, profit before tax and net profit calculate, each with its margin. A Summary sheet reads any month you pick and gives that month, the year to date and the full year side by side, with a quarterly view underneath.',
+    [
+      '#Setting it up',
+      'On the Settings sheet enter your company name and the first month of your financial year. Any date in that month works. The twelve month columns on the P&L sheet start there, so a year that runs July to June is set by entering a July date.',
+      '#Filling it in',
+      'Type your figures over the blue ones on the P&L sheet, one column per month. The numbers usually come straight from your accounting software\'s monthly profit and loss report. Enter costs as positive numbers: the statement subtracts them. Rename any line to match your own chart of accounts. Every total refers to rows, not names, so renaming breaks nothing.',
+      '#The profit lines',
+      'Gross profit is revenue less cost of sales. EBITDA is gross profit less operating expenses, before depreciation, interest and tax, which is the figure lenders and buyers most often ask for. Operating profit (EBIT) takes off depreciation and amortization, profit before tax takes off interest, and net profit takes off income tax. Any month that makes a loss shows in red.',
+      '#Income tax',
+      'Enter the tax you book each month. In the sample it is an estimated 21% of each month\'s profit before tax, the way a monthly provision is usually booked, so a loss month shows a small credit. If you only book tax at year end, put the whole charge in the last month.',
+      '#The Summary sheet',
+      'Pick a month in the blue cell. MATCH finds its column on the P&L, INDEX returns that month\'s figure, and SUM from the first month to INDEX gives the year to date. It works in every version of Excel, with no XLOOKUP. The % of revenue columns show each line as a share of revenue for the same period.',
+      '#Planning next year',
+      'The Annual business budget template on exploreexcel.com uses the same lines, so this year\'s P&L can sit beside next year\'s budget and be compared line by line.',
+    ]);
+
+  // ---------------- Settings ----------------
+  const st = wb.addWorksheet('Settings', { properties: { tabColor: { argb: MUTED } } });
+  setup(st, { widths: [34, 20, 56] });
+  titleBlock(st, 1, 'Settings', 'Entered once, used across the statement', 3);
+  settingsRows(st, PL.company, [
+    ['Company name', 'Your Business LLC', null, 'Shown at the top of the P&L and the Summary.'],
+    ['First month of the financial year', PL_START, 'mmm-yy', 'Any date in that month. The twelve month columns start here.'],
+  ]);
+
+  // ---------------- P&L ----------------
+  const ws = wb.addWorksheet('P&L', { properties: { tabColor: { argb: GREEN } } });
+  const MC = 2; // months in B..M, year in N, % of revenue in O
+  setup(ws, {
+    widths: [34, ...Array(12).fill(11), 13, 11],
+    freeze: [1, PL.head], landscape: true, titleRow: PL.head,
+  });
+  titleBlock(ws, 1, 'Profit and Loss Statement', 'Monthly, with margins and the full year', MC + 13);
+  label(ws, 4, 1, 'Company');
+  calc(ws, 4, 2, 'Settings!$B$5', 'General');
+  label(ws, 5, 1, 'Financial year from');
+  calc(ws, 5, 2, `DATE(YEAR(Settings!$B$${PL.start}),MONTH(Settings!$B$${PL.start}),1)`, 'mmm-yy', { align: 'right' });
+  ws.getCell(4, 2).border = {};
+  ws.getCell(5, 2).border = {};
+  ws.getCell(4, 2).font = body({ bold: true });
+  ws.getCell(5, 2).font = body({ bold: true });
+  note(ws, 5, 4, 'Blue figures are yours to replace. Enter costs as positive numbers.');
+  monthHeader(ws, PL.head, ['Line'], MC, `Settings!$B$${PL.start}`, ['Year', '% of revenue']);
+
+  const input = (name) => ({ key: name, label: name, values: SAMPLE[name] });
+  const sumOf = (keys) => (L, k, rowOf) => `SUM(${L}${rowOf[keys[0]]}:${L}${rowOf[keys[keys.length - 1]]})`;
+  const spec = [
+    { band: 'REVENUE' },
+    ...PL_LAYOUT.revenue.map(input),
+    { key: 'rev', label: 'Total revenue', total: true, month: sumOf(PL_LAYOUT.revenue) },
+    { band: 'COST OF SALES' },
+    ...PL_LAYOUT.cogs.map(input),
+    { key: 'cogs', label: 'Total cost of sales', total: true, month: sumOf(PL_LAYOUT.cogs) },
+    { key: 'gp', label: 'Gross profit', profit: true, month: (L, k, o) => `${L}${o.rev}-${L}${o.cogs}` },
+    { key: 'gm', label: 'Gross margin', margin: ['gp', 'rev'] },
+    { band: 'OPERATING EXPENSES' },
+    ...PL_LAYOUT.opex.map(input),
+    { key: 'opex', label: 'Total operating expenses', total: true, month: sumOf(PL_LAYOUT.opex) },
+    { key: 'ebitda', label: 'EBITDA', profit: true, month: (L, k, o) => `${L}${o.gp}-${L}${o.opex}` },
+    input('Depreciation and amortization'),
+    { key: 'ebit', label: 'Operating profit (EBIT)', profit: true,
+      month: (L, k, o) => `${L}${o.ebitda}-${L}${o['Depreciation and amortization']}` },
+    input('Interest expense'),
+    { key: 'pbt', label: 'Profit before tax', profit: true,
+      month: (L, k, o) => `${L}${o.ebit}-${L}${o['Interest expense']}` },
+    input('Income tax'),
+    { key: 'np', label: 'Net profit', total: true, month: (L, k, o) => `${L}${o.pbt}-${L}${o['Income tax']}` },
+    { key: 'nm', label: 'Net margin', margin: ['np', 'rev'] },
+  ];
+  const g = statementGrid(ws, spec, { head: PL.head, first: PL.first, firstMonthCol: MC, revenueKey: 'rev' });
+  const o = g.rowOf;
+
+  // ---------------- Summary ----------------
+  const sm = wb.addWorksheet('Summary', { properties: { tabColor: { argb: GREEN_DK } } });
+  setup(sm, { widths: [31, 14, 12, 14, 12, 14, 12] });
+  titleBlock(sm, 1, 'P&L Summary', 'One month in focus, the year to date and the full year', 7);
+  label(sm, 4, 1, 'Company');
+  calc(sm, 4, 2, 'Settings!$B$5', 'General');
+  sm.getCell(4, 2).border = {};
+  sm.getCell(4, 2).font = body({ bold: true });
+  label(sm, 5, 1, 'Month in focus');
+  const pick = inputCell(sm, 5, 2, PL_FOCUS, 'mmm-yy');
+  pick.alignment = { horizontal: 'center' };
+  const hdr = `'P&L'!$${g.C}$${PL.head}:$${g.N}$${PL.head}`;
+  sm.dataValidations.add('B5:B5', {
+    type: 'list', allowBlank: false, formulae: [hdr],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Pick a month',
+    error: 'Choose one of the twelve months of the financial year from the list.',
+  });
+  note(sm, 5, 3, 'Pick from the list. Year to date runs from the first month to this one.');
+
+  const m = `MATCH($B$5,${hdr},0)`;
+  headerRow(sm, 7, ['Line', 'This month', '% of revenue', 'Year to date', '% of revenue', 'Full year', '% of revenue']);
+  const SUMMARY_LINES = [
+    ['Total revenue', 'rev'], ['Total cost of sales', 'cogs'], ['Gross profit', 'gp', 'p'],
+    ['Total operating expenses', 'opex'], ['EBITDA', 'ebitda', 'p'],
+    ['Depreciation and amortization', 'Depreciation and amortization'],
+    ['Operating profit (EBIT)', 'ebit', 'p'], ['Interest expense', 'Interest expense'],
+    ['Profit before tax', 'pbt', 'p'], ['Income tax', 'Income tax'], ['Net profit', 'np', 't'],
+  ];
+  const sFirst = 8;
+  SUMMARY_LINES.forEach(([text, key], i) => {
+    const r = sFirst + i;
+    const pr = o[key];
+    const rowRange = `'P&L'!$${g.C}$${pr}:$${g.N}$${pr}`;
+    sm.getCell(r, 1).value = text;
+    sm.getCell(r, 2).value = { formula: `IFERROR(INDEX(${rowRange},${m}),0)` };
+    sm.getCell(r, 4).value = { formula: `IFERROR(SUM('P&L'!$${g.C}$${pr}:INDEX(${rowRange},${m})),0)` };
+    sm.getCell(r, 6).value = { formula: `'P&L'!$${g.Y}$${pr}` };
+    [3, 5, 7].forEach((c) => {
+      sm.getCell(r, c).value = { formula: `IFERROR(${col(c - 1)}${r}/${col(c - 1)}$${sFirst},0)` };
+    });
+  });
+  const sLast = sFirst + SUMMARY_LINES.length - 1;
+  bodyBlock(sm, sFirst, sLast - 1, 1, 7, { 2: USD, 3: PCT, 4: USD, 5: PCT, 6: USD, 7: PCT });
+  SUMMARY_LINES.forEach(([, , kind], i) => {
+    const r = sFirst + i;
+    if (kind === 'p') {
+      for (let c = 1; c <= 7; c++) {
+        const cell = sm.getCell(r, c);
+        cell.font = { name: HEAD_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
+        cell.fill = fill(MINT);
+      }
+    }
+  });
+  totalRow(sm, sLast, 1, 7, { 2: USD, 3: PCT, 4: USD, 5: PCT, 6: USD, 7: PCT });
+  sm.addConditionalFormatting({
+    ref: `B${sFirst}:G${sLast - 1}`,
+    rules: [{ type: 'cellIs', operator: 'lessThan', formulae: ['0'], priority: 1,
+      style: { font: { color: { argb: RED }, bold: true } } }],
+  });
+  sm.addConditionalFormatting({
+    ref: `B${sLast}:G${sLast}`,
+    rules: [{ type: 'cellIs', operator: 'lessThan', formulae: ['0'], priority: 2,
+      style: { font: { color: { argb: 'FFFFC9C9' }, bold: true } } }],
+  });
+
+  // By quarter, following the financial year.
+  const qHead = sLast + 3;
+  sectionHeading(sm, qHead - 1, 1, 'By quarter');
+  headerRow(sm, qHead, ['Line', 'Q1', 'Q2', 'Q3', 'Q4', 'Full year']);
+  const Q_LINES = [['Revenue', 'rev'], ['Gross profit', 'gp'], ['Operating expenses', 'opex'],
+    ['EBITDA', 'ebitda'], ['Net profit', 'np']];
+  Q_LINES.forEach(([text, key], i) => {
+    const r = qHead + 1 + i;
+    sm.getCell(r, 1).value = text;
+    for (let q = 0; q < 4; q++) {
+      const a = col(MC + q * 3);
+      const b = col(MC + q * 3 + 2);
+      sm.getCell(r, 2 + q).value = { formula: `SUM('P&L'!${a}${o[key]}:${b}${o[key]})` };
+    }
+    sm.getCell(r, 6).value = { formula: `SUM(B${r}:E${r})` };
+  });
+  const qLast = qHead + Q_LINES.length;
+  const nmRow = qLast + 1;
+  bodyBlock(sm, qHead + 1, qLast, 1, 6, { 2: USD, 3: USD, 4: USD, 5: USD, 6: USD });
+  sm.getCell(nmRow, 1).value = 'Net margin';
+  for (let c = 2; c <= 6; c++) {
+    const L = col(c);
+    sm.getCell(nmRow, c).value = { formula: `IFERROR(${L}${qLast}/${L}${qHead + 1},0)` };
+  }
+  for (let c = 1; c <= 6; c++) {
+    const cell = sm.getCell(nmRow, c);
+    cell.font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+    cell.border = box;
+    if (c > 1) cell.numFmt = PCT;
+  }
+  for (let c = 1; c <= 6; c++) sm.getCell(qLast, c).font = body({ bold: true });
+  sm.addConditionalFormatting({
+    ref: `B${qHead + 1}:F${nmRow}`,
+    rules: [{ type: 'cellIs', operator: 'lessThan', formulae: ['0'], priority: 3,
+      style: { font: { color: { argb: RED }, bold: true } } }],
+  });
+  note(sm, nmRow + 1, 1, 'Quarters follow the financial year set on the Settings sheet.');
+
+  const cHead = nmRow + 3;
+  sectionHeading(sm, cHead, 1, 'Check');
+  label(sm, cHead + 1, 1, 'Month in focus is in the year');
+  const mc = sm.getCell(cHead + 1, 2);
+  mc.value = { formula: `IF(ISNUMBER(${m}),"Agrees","Pick a month")` };
+  mc.font = { name: HEAD_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
+  mc.fill = fill(MINT);
+  mc.border = box;
+  mc.alignment = { horizontal: 'center' };
+  label(sm, cHead + 2, 1, 'Quarters against the full year');
+  check(sm, cHead + 2, 2, `F${qLast}-'P&L'!${g.Y}${o.np}`);
+  label(sm, cHead + 3, 1, 'Net profit against its parts');
+  check(sm, cHead + 3, 2,
+    `'P&L'!${g.Y}${o.np}-('P&L'!${g.Y}${o.rev}-'P&L'!${g.Y}${o.cogs}-'P&L'!${g.Y}${o.opex}` +
+    `-'P&L'!${g.Y}${o['Depreciation and amortization']}-'P&L'!${g.Y}${o['Interest expense']}-'P&L'!${g.Y}${o['Income tax']})`);
+  for (let i = 1; i <= 3; i++) sm.getCell(cHead + i, 1).font = body();
+
+  await save(wb, 'profit-and-loss-statement.xlsx');
+  setTheme('house');
+}
+
+// ---------------------------------------------------------------
+// 13. Annual business budget (driver-based)
+// ---------------------------------------------------------------
+
+const AB_START = 46388; // 1 January 2027
+const AB_SEASON = [0.06, 0.065, 0.08, 0.085, 0.09, 0.095, 0.09, 0.085, 0.09, 0.09, 0.085, 0.085];
+const AB_DEPTS = ['Sales', 'Marketing', 'Operations', 'Finance', 'HR', 'IT'];
+const AB_PL_LINES = [...OPEX_LINES, 'Depreciation and amortization', 'Interest expense'];
+const AB_METHODS = ['Monthly', 'Annual', '% of revenue', 'One-off'];
+
+/** Line, pattern, annual units, average price, cost of sales %. */
+const AB_REVENUE = [
+  ['Standard range', 'Seasonal', 20000, 45, 0.42],
+  ['Premium range', 'Seasonal', 5000, 120, 0.38],
+  ['Installation services', 'Even', 720, 350, 0.55],
+  ['Maintenance contracts', 'Even', 260, 1200, 0.3],
+];
+
+/** Role, department, heads, salary per head, start month (blank = whole year). */
+const AB_PEOPLE = [
+  ['Sales manager', 'Sales', 1, 85000, null],
+  ['Account executive', 'Sales', 2, 58000, null],
+  ['Marketing coordinator', 'Marketing', 1, 52000, null],
+  ['Operations manager', 'Operations', 1, 78000, null],
+  ['Installer', 'Operations', 3, 46000, null],
+  ['Warehouse associate', 'Operations', 2, 38000, null],
+  ['Finance manager', 'Finance', 1, 82000, null],
+  ['Bookkeeper', 'Finance', 1, 48000, null],
+  ['HR generalist', 'HR', 1, 56000, 46478], // April
+  ['IT support specialist', 'IT', 1, 60000, 46569], // July
+];
+
+/** Expense, department, P&L line, method, amount, rate, one-off month. */
+const AB_EXPENSES = [
+  ['Office and warehouse rent', 'Operations', 'Rent', 'Monthly', 6500, null, null],
+  ['Electricity and water', 'Operations', 'Utilities', 'Monthly', 900, null, null],
+  ['Online advertising', 'Marketing', 'Marketing and advertising', '% of revenue', null, 0.025, null],
+  ['Trade show', 'Marketing', 'Marketing and advertising', 'One-off', 12000, null, 46631], // Sep
+  ['Accounting software and CRM', 'IT', 'Software and subscriptions', 'Monthly', 1400, null, null],
+  ['Year-end accounts and tax return', 'Finance', 'Professional fees', 'One-off', 9500, null, 46447], // Mar
+  ['Legal retainer', 'Finance', 'Professional fees', 'Annual', 6000, null, null],
+  ['Business insurance', 'Finance', 'Insurance', 'Annual', 14400, null, null],
+  ['Sales travel', 'Sales', 'Travel', 'Monthly', 1800, null, null],
+  ['Office supplies', 'Operations', 'Office and supplies', 'Monthly', 450, null, null],
+  ['Vehicle and equipment repairs', 'Operations', 'Repairs and maintenance', 'Annual', 8400, null, null],
+  ['Recruitment fees', 'HR', 'Other expenses', 'One-off', 7500, null, 46447], // Mar
+  ['Bank and card fees', 'Finance', 'Other expenses', '% of revenue', null, 0.004, null],
+  ['Depreciation of equipment', 'Operations', 'Depreciation and amortization', 'Monthly', 2000, null, null],
+  ['Interest on equipment loan', 'Finance', 'Interest expense', 'Monthly', 800, null, null],
+];
+
+const AB = {
+  company: 5, start: 6, oncost: 7, tax: 8,
+  seasHead: 11, seasFirst: 12, seasTotal: 24,
+  deptHead: 27, deptFirst: 28, plHead: 36, plFirst: 37,
+  rev: { head: 5, first: 6, last: 13, total: 14, band: 16, cFirst: 17, cLast: 24, cTotal: 25, gp: 26, gm: 27, mc: 7 },
+  hc: { head: 5, first: 6, last: 25, mc: 6 },
+  ex: { head: 5, first: 6, last: 45, mc: 8 },
+  bud: { head: 7, first: 8, mc: 2 },
+};
+AB.deptLast = AB.deptFirst + AB_DEPTS.length - 1;
+AB.plLast = AB.plFirst + AB_PL_LINES.length - 1;
+
+async function annualBudget() {
+  setTheme('house');
+  const wb = new ExcelJS.Workbook();
+
+  readMe(wb,
+    'Builds next year\'s budget from the decisions behind it, rather than from twelve typed-in numbers per line. Revenue comes from units, price and a seasonal pattern; payroll from roles, headcount, salaries and start dates; every other cost from a method you choose for it. The result is a monthly budgeted profit and loss, a quarterly summary and a split by department.',
+    [
+      '#Where to start',
+      '1. On Assumptions, set the first month of the budget year, payroll taxes and benefits as a share of salary, the income tax rate, and how sales spread across the year.\n2. On Revenue, enter each product or service line with its annual units, average price and cost of sales percentage.\n3. On Headcount, list the roles with their department, number of people, salary and start month.\n4. On Expenses, add every other cost with its P&L line, department and method.\n5. Read the result on Budget and Summary.',
+      '#Seasonal or even',
+      'A revenue line set to Seasonal follows the monthly shares on Assumptions, which must add to 100%. A line set to Even spreads its annual revenue in twelve equal parts. Each month is rounded to the dollar and the rounding goes into the last month, so the year always equals units times price.',
+      '#The four expense methods',
+      'Monthly repeats the amount every month. Annual spreads an annual amount evenly, with rounding absorbed in the last month. % of revenue multiplies the rate by that month\'s budgeted revenue, which suits card fees and commissions. One-off puts the whole amount in the month you enter. The P&L line decides where each cost lands on the Budget sheet, and SUMIFS does the collecting.',
+      '#Starters and income tax',
+      'A role with a start month costs nothing before that month. Leave the start month blank for people employed all year. Income tax is the rate on Assumptions applied to each month\'s profit before tax. If the year as a whole makes a loss, no tax is budgeted in any month.',
+      '#The checks',
+      'The foot of the Summary confirms that the seasonal shares add to 100%, that every expense has a P&L line, that every cost has a department, and that monthly revenue agrees with the annual figures. Each should say Agrees.',
+      '#After the budget is approved',
+      'This workbook plans the year. To track it, copy the monthly figures into the Budget vs actual template on exploreexcel.com and enter actuals as each month closes. The Budget sheet uses the same lines as the Profit and loss statement template, so the budget and the year\'s actual P&L compare line by line.',
+    ]);
+
+  // ---------------- Assumptions ----------------
+  const as = wb.addWorksheet('Assumptions', { properties: { tabColor: { argb: MUTED } } });
+  setup(as, { widths: [36, 19, 58] });
+  titleBlock(as, 1, 'Assumptions', 'The decisions the whole budget is built from', 3);
+  settingsRows(as, AB.company, [
+    ['Company name', 'Your Business LLC', null, 'Shown at the top of the Budget and the Summary.'],
+    ['First month of the budget year', AB_START, 'mmm-yy', 'Any date in that month. Every month column starts here.'],
+    ['Payroll taxes and benefits', 0.18, PCT, 'Employer taxes, health cover and pension as a share of salary.'],
+    ['Income tax rate', 0.21, PCT, 'Applied to profit before tax. Use your own effective rate.'],
+  ]);
+
+  sectionHeading(as, AB.seasHead - 1, 1, 'How sales spread across the year');
+  headerRow(as, AB.seasHead, ['Month', 'Share of annual sales', 'Notes']);
+  for (let k = 0; k < 12; k++) {
+    const r = AB.seasFirst + k;
+    as.getCell(r, 1).value = {
+      formula: k === 0 ? `DATE(YEAR($B$${AB.start}),MONTH($B$${AB.start}),1)` : `EDATE(A${r - 1},1)`,
+    };
+    as.getCell(r, 2).value = AB_SEASON[k];
+  }
+  bodyBlock(as, AB.seasFirst, AB.seasFirst + 11, 1, 3, { 1: 'mmm-yy', 2: PCT });
+  for (let k = 0; k < 12; k++) {
+    const r = AB.seasFirst + k;
+    markInput(as, r, 2);
+    as.getCell(r, 2).numFmt = PCT;
+    as.getCell(r, 1).alignment = { horizontal: 'left' };
+  }
+  note(as, AB.seasFirst, 3, 'Used by revenue lines set to Seasonal. Must add to 100%.');
+  note(as, AB.seasFirst + 1, 3, 'Last year\'s monthly sales as a share of the year is a good start.');
+  as.getCell(AB.seasTotal, 1).value = 'Total';
+  as.getCell(AB.seasTotal, 2).value = { formula: `SUM(B${AB.seasFirst}:B${AB.seasFirst + 11})` };
+  totalRow(as, AB.seasTotal, 1, 3, { 2: PCT });
+
+  sectionHeading(as, AB.deptHead - 1, 1, 'Lists used in the dropdowns');
+  headerRow(as, AB.deptHead, ['Department']);
+  AB_DEPTS.forEach((d, i) => { as.getCell(AB.deptFirst + i, 1).value = d; });
+  bodyBlock(as, AB.deptFirst, AB.deptLast, 1, 1);
+  for (let r = AB.deptFirst; r <= AB.deptLast; r++) markInput(as, r, 1);
+  note(as, AB.deptFirst, 3, 'Rename departments here and the dropdowns follow.');
+  headerRow(as, AB.plHead, ['P&L line']);
+  AB_PL_LINES.forEach((d, i) => { as.getCell(AB.plFirst + i, 1).value = d; });
+  bodyBlock(as, AB.plFirst, AB.plLast, 1, 1);
+  note(as, AB.plFirst, 3, 'These match the lines on the Budget sheet. Change both together.');
+  // Salaries come from Headcount, so the P&L line list covers everything else.
+
+  const deptList = `Assumptions!$A$${AB.deptFirst}:$A$${AB.deptLast}`;
+  const plList = `Assumptions!$A$${AB.plFirst}:$A$${AB.plLast}`;
+  const monthRef = (k) => `Assumptions!$A$${AB.seasFirst + k}`;
+
+  // ---------------- Revenue ----------------
+  const R = AB.rev;
+  const rv = wb.addWorksheet('Revenue', { properties: { tabColor: { argb: GREEN } } });
+  setup(rv, {
+    widths: [28, 11, 11, 11, 14, 10, ...Array(12).fill(11), 13],
+    freeze: [1, R.head], landscape: true, titleRow: R.head,
+  });
+  titleBlock(rv, 1, 'Revenue Budget', 'Units, price and cost of sales by line', R.mc + 12);
+  note(rv, 3, 1, 'Fill the blue columns. Pattern is Seasonal (follows Assumptions) or Even (twelve equal months).');
+  monthHeader(rv, R.head, ['Revenue line', 'Pattern', 'Annual units', 'Average price', 'Annual revenue', 'Cost of sales %'],
+    R.mc, `Assumptions!$B$${AB.start}`, ['Year']);
+  const RC = col(R.mc);
+  const RN = col(R.mc + 11);
+  const RY = col(R.mc + 12);
+  for (let r = R.first; r <= R.last; r++) {
+    const d = AB_REVENUE[r - R.first];
+    if (d) {
+      rv.getCell(r, 1).value = d[0];
+      rv.getCell(r, 2).value = d[1];
+      rv.getCell(r, 3).value = d[2];
+      rv.getCell(r, 4).value = d[3];
+      rv.getCell(r, 6).value = d[4];
+    }
+    rv.getCell(r, 5).value = { formula: `N(C${r})*N(D${r})` };
+    for (let k = 0; k < 12; k++) {
+      rv.getCell(r, R.mc + k).value = {
+        formula: k < 11
+          ? `ROUND($E${r}*IF($B${r}="Even",1/12,Assumptions!$B$${AB.seasFirst + k}),0)`
+          : `$E${r}-SUM(${RC}${r}:${col(R.mc + 10)}${r})`,
+      };
+    }
+    rv.getCell(r, R.mc + 12).value = { formula: `SUM(${RC}${r}:${RN}${r})` };
+  }
+  const rvFmt = { 3: COUNT, 4: USD, 5: USD, 6: PCT };
+  for (let c = R.mc; c <= R.mc + 12; c++) rvFmt[c] = USD;
+  bodyBlock(rv, R.first, R.last, 1, R.mc + 12, rvFmt);
+  for (let r = R.first; r <= R.last; r++) {
+    [1, 2, 3, 4, 6].forEach((c) => markInput(rv, r, c));
+    rv.getCell(r, 3).numFmt = COUNT;
+    rv.getCell(r, 4).numFmt = USD;
+    rv.getCell(r, 6).numFmt = PCT;
+    rv.getCell(r, 2).alignment = { horizontal: 'center' };
+    rv.getCell(r, 5).font = body({ bold: true });
+    rv.getCell(r, R.mc + 12).font = body({ bold: true });
+  }
+  rv.dataValidations.add(`B${R.first}:B${R.last}`, {
+    type: 'list', allowBlank: true, formulae: ['"Seasonal,Even"'],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Pattern',
+    error: 'Choose Seasonal or Even.',
+  });
+  rv.dataValidations.add(`F${R.first}:F${R.last}`, {
+    type: 'decimal', operator: 'between', allowBlank: true, formulae: [0, 1],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Cost of sales %',
+    error: 'Enter a percentage between 0% and 100%.',
+  });
+  rv.getCell(R.total, 1).value = 'Total revenue';
+  const totCols = [5, ...Array.from({ length: 13 }, (_, k) => R.mc + k)];
+  totCols.forEach((c) => {
+    rv.getCell(R.total, c).value = { formula: `SUM(${col(c)}${R.first}:${col(c)}${R.last})` };
+  });
+  const rtf = { 5: USD };
+  for (let c = R.mc; c <= R.mc + 12; c++) rtf[c] = USD;
+  totalRow(rv, R.total, 1, R.mc + 12, rtf);
+
+  bandRow(rv, R.band, 'COST OF SALES', R.mc + 12);
+  for (let i = 0; i <= R.last - R.first; i++) {
+    const r = R.cFirst + i;
+    const src = R.first + i;
+    rv.getCell(r, 1).value = { formula: `IF(A${src}="","",A${src})` };
+    rv.getCell(r, 6).value = { formula: `F${src}` };
+    for (let k = 0; k < 12; k++) {
+      const L = col(R.mc + k);
+      rv.getCell(r, R.mc + k).value = { formula: `${L}${src}*N($F${src})` };
+    }
+    rv.getCell(r, R.mc + 12).value = { formula: `SUM(${RC}${r}:${RN}${r})` };
+  }
+  const cFmt = { 6: PCT };
+  for (let c = R.mc; c <= R.mc + 12; c++) cFmt[c] = USD;
+  bodyBlock(rv, R.cFirst, R.cLast, 1, R.mc + 12, cFmt);
+  for (let r = R.cFirst; r <= R.cLast; r++) rv.getCell(r, R.mc + 12).font = body({ bold: true });
+  rv.getCell(R.cTotal, 1).value = 'Total cost of sales';
+  for (let c = R.mc; c <= R.mc + 12; c++) {
+    rv.getCell(R.cTotal, c).value = { formula: `SUM(${col(c)}${R.cFirst}:${col(c)}${R.cLast})` };
+  }
+  totalRow(rv, R.cTotal, 1, R.mc + 12, rtf);
+  rv.getCell(R.gp, 1).value = 'Gross profit';
+  rv.getCell(R.gm, 1).value = 'Gross margin';
+  for (let c = R.mc; c <= R.mc + 12; c++) {
+    const L = col(c);
+    rv.getCell(R.gp, c).value = { formula: `${L}${R.total}-${L}${R.cTotal}` };
+    rv.getCell(R.gp, c).numFmt = USD;
+    rv.getCell(R.gm, c).value = { formula: `IFERROR(${L}${R.gp}/${L}${R.total},0)` };
+    rv.getCell(R.gm, c).numFmt = PCT;
+  }
+  for (let c = 1; c <= R.mc + 12; c++) {
+    const a = rv.getCell(R.gp, c);
+    a.font = { name: HEAD_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
+    a.fill = fill(MINT);
+    a.border = box;
+    const b = rv.getCell(R.gm, c);
+    b.font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+    b.border = box;
+  }
+  rv.getRow(R.gp).height = 18;
+
+  // ---------------- Headcount ----------------
+  const H = AB.hc;
+  const hc = wb.addWorksheet('Headcount', { properties: { tabColor: { argb: GREEN } } });
+  setup(hc, {
+    widths: [30, 13, 9, 13, 11, ...Array(12).fill(11), 13],
+    freeze: [1, H.head], landscape: true, titleRow: H.head,
+  });
+  titleBlock(hc, 1, 'Headcount and Payroll', 'Roles, salaries and start months', H.mc + 12);
+  note(hc, 3, 1, 'Leave Start month blank for people employed all year. Salary is the annual salary for one person.');
+  monthHeader(hc, H.head, ['Role', 'Department', 'Heads', 'Salary per head', 'Start month'],
+    H.mc, `Assumptions!$B$${AB.start}`, ['Year']);
+  const HC = col(H.mc);
+  const HN = col(H.mc + 11);
+  const HY = col(H.mc + 12);
+  for (let r = H.first; r <= H.last; r++) {
+    const d = AB_PEOPLE[r - H.first];
+    if (d) d.forEach((v, c) => { if (v !== null) hc.getCell(r, c + 1).value = v; });
+    for (let k = 0; k < 12; k++) {
+      const L = col(H.mc + k);
+      hc.getCell(r, H.mc + k).value = {
+        formula: `IF(DATE(YEAR($E${r}),MONTH($E${r}),1)<=${L}$${H.head},N($C${r})*N($D${r})/12,0)`,
+      };
+    }
+    hc.getCell(r, H.mc + 12).value = { formula: `SUM(${HC}${r}:${HN}${r})` };
+  }
+  const hFmt = { 3: '0', 4: USD, 5: 'mmm-yy' };
+  for (let c = H.mc; c <= H.mc + 12; c++) hFmt[c] = USD;
+  bodyBlock(hc, H.first, H.last, 1, H.mc + 12, hFmt);
+  for (let r = H.first; r <= H.last; r++) {
+    [1, 2, 3, 4, 5].forEach((c) => markInput(hc, r, c));
+    hc.getCell(r, 3).numFmt = '0';
+    hc.getCell(r, 3).alignment = { horizontal: 'center' };
+    hc.getCell(r, 4).numFmt = USD;
+    hc.getCell(r, 5).numFmt = 'mmm-yy';
+    hc.getCell(r, 5).alignment = { horizontal: 'right' };
+    hc.getCell(r, H.mc + 12).font = body({ bold: true });
+  }
+  hc.dataValidations.add(`B${H.first}:B${H.last}`, {
+    type: 'list', allowBlank: true, formulae: [deptList],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Department',
+    error: 'Choose a department from the list on the Assumptions sheet.',
+  });
+  hc.dataValidations.add(`C${H.first}:C${H.last}`, {
+    type: 'whole', operator: 'between', allowBlank: true, formulae: [0, 500],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Heads',
+    error: 'Enter the number of people in this role as a whole number.',
+  });
+  hc.dataValidations.add(`E${H.first}:E${H.last}`, {
+    type: 'date', operator: 'greaterThan', allowBlank: true, formulae: [new Date(Date.UTC(1999, 11, 31))],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Start month',
+    error: 'Enter any date in the month the role starts, or leave it blank.',
+  });
+  const sal = H.last + 1;
+  const onc = H.last + 2;
+  const pay = H.last + 3;
+  const heads = H.last + 5;
+  hc.getCell(sal, 1).value = 'Salaries and wages';
+  hc.getCell(onc, 1).value = 'Payroll taxes and benefits';
+  hc.getCell(pay, 1).value = 'Total payroll cost';
+  for (let c = H.mc; c <= H.mc + 12; c++) {
+    const L = col(c);
+    hc.getCell(sal, c).value = { formula: `SUM(${L}${H.first}:${L}${H.last})` };
+    hc.getCell(onc, c).value = c < H.mc + 12
+      ? { formula: `${L}${sal}*Assumptions!$B$${AB.oncost}` }
+      : { formula: `SUM(${HC}${onc}:${HN}${onc})` };
+    hc.getCell(pay, c).value = { formula: `${L}${sal}+${L}${onc}` };
+  }
+  for (const r of [sal, onc]) {
+    for (let c = 1; c <= H.mc + 12; c++) {
+      const cell = hc.getCell(r, c);
+      cell.font = { name: HEAD_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
+      cell.fill = fill(MINT);
+      cell.border = box;
+      if (c >= H.mc) cell.numFmt = USD;
+    }
+    hc.getRow(r).height = 18;
+  }
+  const pf = {};
+  for (let c = H.mc; c <= H.mc + 12; c++) pf[c] = USD;
+  totalRow(hc, pay, 1, H.mc + 12, pf);
+  hc.getCell(heads, 1).value = 'Headcount';
+  for (let k = 0; k < 12; k++) {
+    const L = col(H.mc + k);
+    hc.getCell(heads, H.mc + k).value = {
+      formula: `SUMPRODUCT($C$${H.first}:$C$${H.last},--(DATE(YEAR($E$${H.first}:$E$${H.last}),MONTH($E$${H.first}:$E$${H.last}),1)<=${L}$${H.head}))`,
+    };
+  }
+  hc.getCell(heads, H.mc + 12).value = { formula: `${HN}${heads}` };
+  bodyBlock(hc, heads, heads, 1, H.mc + 12);
+  for (let c = H.mc; c <= H.mc + 12; c++) hc.getCell(heads, c).numFmt = '0';
+  hc.getCell(heads, 1).font = body({ bold: true });
+  note(hc, heads + 1, 1, 'People in post each month. The Year column shows the headcount at year end.');
+
+  // ---------------- Expenses ----------------
+  const E = AB.ex;
+  const ex = wb.addWorksheet('Expenses', { properties: { tabColor: { argb: GREEN } } });
+  setup(ex, {
+    widths: [33, 13, 31, 14, 12, 11, 11, ...Array(12).fill(11), 13],
+    freeze: [1, E.head], landscape: true, titleRow: E.head,
+  });
+  titleBlock(ex, 1, 'Operating Expenses', 'Every cost except payroll, with how it is spread', E.mc + 12);
+  note(ex, 3, 1, 'Method: Monthly (Amount every month), Annual (Amount spread evenly), % of revenue (Rate), One-off (Amount in the month given).');
+  monthHeader(ex, E.head, ['Expense', 'Department', 'P&L line', 'Method', 'Amount', 'Rate', 'One-off month'],
+    E.mc, `Assumptions!$B$${AB.start}`, ['Year']);
+  const EC = col(E.mc);
+  const EN = col(E.mc + 11);
+  for (let r = E.first; r <= E.last; r++) {
+    const d = AB_EXPENSES[r - E.first];
+    if (d) d.forEach((v, c) => { if (v !== null) ex.getCell(r, c + 1).value = v; });
+    for (let k = 0; k < 12; k++) {
+      const L = col(E.mc + k);
+      const rev = `Revenue!${col(R.mc + k)}$${R.total}`;
+      const annual = k < 11 ? `ROUND(N($E${r})/12,0)` : `N($E${r})-11*ROUND(N($E${r})/12,0)`;
+      ex.getCell(r, E.mc + k).value = {
+        formula: `IF($D${r}="Monthly",N($E${r}),IF($D${r}="Annual",${annual},` +
+          `IF($D${r}="% of revenue",N($F${r})*${rev},` +
+          `IF(AND($D${r}="One-off",ISNUMBER($G${r})),IF(EOMONTH($G${r},0)=EOMONTH(${L}$${E.head},0),N($E${r}),0),0))))`,
+      };
+    }
+    ex.getCell(r, E.mc + 12).value = { formula: `SUM(${EC}${r}:${EN}${r})` };
+  }
+  const eFmt = { 5: USD, 6: PCT, 7: 'mmm-yy' };
+  for (let c = E.mc; c <= E.mc + 12; c++) eFmt[c] = USD;
+  bodyBlock(ex, E.first, E.last, 1, E.mc + 12, eFmt);
+  for (let r = E.first; r <= E.last; r++) {
+    [1, 2, 3, 4, 5, 6, 7].forEach((c) => markInput(ex, r, c));
+    ex.getCell(r, 5).numFmt = USD;
+    ex.getCell(r, 6).numFmt = PCT;
+    ex.getCell(r, 7).numFmt = 'mmm-yy';
+    ex.getCell(r, 7).alignment = { horizontal: 'right' };
+    ex.getCell(r, E.mc + 12).font = body({ bold: true });
+  }
+  ex.dataValidations.add(`B${E.first}:B${E.last}`, {
+    type: 'list', allowBlank: true, formulae: [deptList],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Department',
+    error: 'Choose a department from the list on the Assumptions sheet.',
+  });
+  ex.dataValidations.add(`C${E.first}:C${E.last}`, {
+    type: 'list', allowBlank: true, formulae: [plList],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'P&L line',
+    error: 'Choose a P&L line from the list on the Assumptions sheet.',
+  });
+  ex.dataValidations.add(`D${E.first}:D${E.last}`, {
+    type: 'list', allowBlank: true, formulae: [`"${AB_METHODS.join(',')}"`],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Method',
+    error: 'Choose Monthly, Annual, % of revenue or One-off.',
+  });
+  const exTot = E.last + 1;
+  ex.getCell(exTot, 1).value = 'Total';
+  const ef = {};
+  for (let c = E.mc; c <= E.mc + 12; c++) {
+    ex.getCell(exTot, c).value = { formula: `SUM(${col(c)}${E.first}:${col(c)}${E.last})` };
+    ef[c] = USD;
+  }
+  totalRow(ex, exTot, 1, E.mc + 12, ef);
+
+  // ---------------- Budget (the budgeted P&L) ----------------
+  const B = AB.bud;
+  const bd = wb.addWorksheet('Budget', { properties: { tabColor: { argb: GREEN_DK } } });
+  setup(bd, {
+    widths: [34, ...Array(12).fill(11), 13, 11],
+    freeze: [1, B.head], landscape: true, titleRow: B.head,
+  });
+  titleBlock(bd, 1, 'Budgeted Profit and Loss', 'Built from Revenue, Headcount and Expenses', B.mc + 13);
+  label(bd, 4, 1, 'Company');
+  calc(bd, 4, 2, `Assumptions!$B$${AB.company}`, 'General');
+  label(bd, 5, 1, 'Budget year from');
+  calc(bd, 5, 2, `DATE(YEAR(Assumptions!$B$${AB.start}),MONTH(Assumptions!$B$${AB.start}),1)`, 'mmm-yy', { align: 'right' });
+  for (const r of [4, 5]) {
+    bd.getCell(r, 2).border = {};
+    bd.getCell(r, 2).font = body({ bold: true });
+  }
+  note(bd, 5, 4, 'Nothing to type here. Every figure comes from the other sheets.');
+  monthHeader(bd, B.head, ['Line'], B.mc, `Assumptions!$B$${AB.start}`, ['Year', '% of revenue']);
+
+  const fromRev = (row) => (L, k) => `Revenue!${col(R.mc + k)}${row}`;
+  const fromHc = (row) => (L, k) => `Headcount!${col(H.mc + k)}${row}`;
+  const exLine = (name) => ({
+    key: name, label: name,
+    month: (L, k, o) => `SUMIFS(Expenses!${col(E.mc + k)}$${E.first}:${col(E.mc + k)}$${E.last},Expenses!$C$${E.first}:$C$${E.last},$A${o[name]})`,
+  });
+  const bSpec = [
+    { band: 'REVENUE AND GROSS PROFIT' },
+    { key: 'rev', label: 'Revenue', month: fromRev(R.total) },
+    { key: 'cogs', label: 'Cost of sales', month: fromRev(R.cTotal) },
+    { key: 'gp', label: 'Gross profit', profit: true, month: (L, k, o) => `${L}${o.rev}-${L}${o.cogs}` },
+    { key: 'gm', label: 'Gross margin', margin: ['gp', 'rev'] },
+    { band: 'OPERATING EXPENSES' },
+    { key: 'sal', label: 'Salaries and wages', month: fromHc(sal) },
+    { key: 'onc', label: 'Payroll taxes and benefits', month: fromHc(onc) },
+    ...OPEX_LINES.map(exLine),
+    { key: 'opex', label: 'Total operating expenses', total: true,
+      month: (L, k, o) => `SUM(${L}${o.sal}:${L}${o[OPEX_LINES[OPEX_LINES.length - 1]]})` },
+    { key: 'ebitda', label: 'EBITDA', profit: true, month: (L, k, o) => `${L}${o.gp}-${L}${o.opex}` },
+    exLine('Depreciation and amortization'),
+    { key: 'ebit', label: 'Operating profit (EBIT)', profit: true,
+      month: (L, k, o) => `${L}${o.ebitda}-${L}${o['Depreciation and amortization']}` },
+    exLine('Interest expense'),
+    { key: 'pbt', label: 'Profit before tax', profit: true,
+      month: (L, k, o) => `${L}${o.ebit}-${L}${o['Interest expense']}` },
+    { key: 'tax', label: 'Income tax',
+      month: (L, k, o) => `IF($${col(B.mc + 12)}$${o.pbt}<=0,0,${L}${o.pbt}*Assumptions!$B$${AB.tax})` },
+    { key: 'np', label: 'Net profit', total: true, month: (L, k, o) => `${L}${o.pbt}-${L}${o.tax}` },
+    { key: 'nm', label: 'Net margin', margin: ['np', 'rev'] },
+  ];
+  const bg = statementGrid(bd, bSpec, { head: B.head, first: B.first, firstMonthCol: B.mc, revenueKey: 'rev' });
+  const bo = bg.rowOf;
+  const BY = bg.Y;
+
+  // ---------------- Summary ----------------
+  const sm = wb.addWorksheet('Summary', { properties: { tabColor: { argb: MINT_PALE } } });
+  setup(sm, { widths: [31, 14, 14, 14, 14, 14, 13] });
+  titleBlock(sm, 1, 'Budget Summary', 'The year by quarter, by department, and the checks', 7);
+  label(sm, 4, 1, 'Company');
+  calc(sm, 4, 2, `Assumptions!$B$${AB.company}`, 'General');
+  sm.getCell(4, 2).border = {};
+  sm.getCell(4, 2).font = body({ bold: true });
+
+  sectionHeading(sm, 6, 1, 'The year by quarter');
+  headerRow(sm, 7, ['Line', 'Q1', 'Q2', 'Q3', 'Q4', 'Full year', '% of revenue']);
+  const QL = [['Revenue', 'rev'], ['Gross profit', 'gp'], ['Total operating expenses', 'opex'],
+    ['EBITDA', 'ebitda'], ['Net profit', 'np']];
+  QL.forEach(([text, key], i) => {
+    const r = 8 + i;
+    sm.getCell(r, 1).value = text;
+    for (let q = 0; q < 4; q++) {
+      const a = col(B.mc + q * 3);
+      const b = col(B.mc + q * 3 + 2);
+      sm.getCell(r, 2 + q).value = { formula: `SUM(Budget!${a}${bo[key]}:${b}${bo[key]})` };
+    }
+    sm.getCell(r, 6).value = { formula: `SUM(B${r}:E${r})` };
+    sm.getCell(r, 7).value = { formula: `IFERROR(F${r}/F$8,0)` };
+  });
+  const qEnd = 8 + QL.length - 1;
+  bodyBlock(sm, 8, qEnd, 1, 7, { 2: USD, 3: USD, 4: USD, 5: USD, 6: USD, 7: PCT });
+  for (let c = 1; c <= 7; c++) sm.getCell(qEnd, c).font = body({ bold: true });
+  for (let c = 1; c <= 7; c++) sm.getCell(qEnd, c).numFmt = c === 7 ? PCT : (c > 1 ? USD : 'General');
+  const nmR = qEnd + 1;
+  const hcR = qEnd + 2;
+  sm.getCell(nmR, 1).value = 'Net margin';
+  sm.getCell(hcR, 1).value = 'Headcount at quarter end';
+  for (let c = 2; c <= 6; c++) {
+    const L = col(c);
+    sm.getCell(nmR, c).value = { formula: `IFERROR(${L}${qEnd}/${L}8,0)` };
+    const mIdx = c < 6 ? (c - 1) * 3 - 1 : 11;
+    sm.getCell(hcR, c).value = { formula: `Headcount!${col(H.mc + mIdx)}${heads}` };
+  }
+  for (let c = 1; c <= 7; c++) {
+    const a = sm.getCell(nmR, c);
+    a.font = { name: BODY_FONT, size: 9, italic: true, color: { argb: MUTED } };
+    a.border = box;
+    if (c > 1 && c < 7) a.numFmt = PCT;
+    const b = sm.getCell(hcR, c);
+    b.font = body();
+    b.border = box;
+    b.fill = fill(PAPER);
+    if (c > 1 && c < 7) b.numFmt = '0';
+  }
+  sm.addConditionalFormatting({
+    ref: `B8:G${nmR}`,
+    rules: [{ type: 'cellIs', operator: 'lessThan', formulae: ['0'], priority: 1,
+      style: { font: { color: { argb: RED }, bold: true } } }],
+  });
+  note(sm, hcR + 1, 1, 'Quarters follow the budget year set on Assumptions.');
+
+  const dHead = hcR + 4;
+  sectionHeading(sm, dHead - 1, 1, 'By department');
+  headerRow(sm, dHead, ['Department', 'Salaries', 'Other costs', 'Total', 'Share of costs', 'People at year end']);
+  const dFirst = dHead + 1;
+  const dLast = dFirst + AB_DEPTS.length - 1;
+  for (let i = 0; i < AB_DEPTS.length; i++) {
+    const r = dFirst + i;
+    sm.getCell(r, 1).value = { formula: `Assumptions!$A$${AB.deptFirst + i}` };
+    sm.getCell(r, 2).value = { formula: `SUMIFS(Headcount!$${HY}$${H.first}:$${HY}$${H.last},Headcount!$B$${H.first}:$B$${H.last},$A${r})` };
+    sm.getCell(r, 3).value = { formula: `SUMIFS(Expenses!$${col(E.mc + 12)}$${E.first}:$${col(E.mc + 12)}$${E.last},Expenses!$B$${E.first}:$B$${E.last},$A${r})` };
+    sm.getCell(r, 4).value = { formula: `B${r}+C${r}` };
+    sm.getCell(r, 5).value = { formula: `IFERROR(D${r}/D$${dLast + 1},0)` };
+    sm.getCell(r, 6).value = {
+      formula: `SUMPRODUCT(--(Headcount!$B$${H.first}:$B$${H.last}=$A${r}),--(Headcount!$${HN}$${H.first}:$${HN}$${H.last}>0),Headcount!$C$${H.first}:$C$${H.last})`,
+    };
+  }
+  bodyBlock(sm, dFirst, dLast, 1, 6, { 2: USD, 3: USD, 4: USD, 5: PCT, 6: '0' });
+  const dTot = dLast + 1;
+  sm.getCell(dTot, 1).value = 'Total';
+  for (let c = 2; c <= 6; c++) sm.getCell(dTot, c).value = { formula: `SUM(${col(c)}${dFirst}:${col(c)}${dLast})` };
+  totalRow(sm, dTot, 1, 6, { 2: USD, 3: USD, 4: USD, 5: PCT, 6: '0' });
+  note(sm, dTot + 1, 1, 'Salaries exclude payroll taxes and benefits, which are budgeted for the company as a whole.');
+
+  const cHead = dTot + 3;
+  sectionHeading(sm, cHead, 1, 'Checks');
+  label(sm, cHead + 1, 1, 'Seasonal shares add to 100%');
+  const s1 = sm.getCell(cHead + 1, 2);
+  s1.value = { formula: `IF(ROUND(Assumptions!$B$${AB.seasTotal}-1,6)=0,"Agrees","Out by "&TEXT(Assumptions!$B$${AB.seasTotal}-1,"0.0%"))` };
+  s1.font = { name: HEAD_FONT, size: 10, bold: true, color: { argb: GREEN_DK } };
+  s1.fill = fill(MINT);
+  s1.border = box;
+  s1.alignment = { horizontal: 'center' };
+  label(sm, cHead + 2, 1, 'Every expense has a P&L line');
+  const exLines = [...OPEX_LINES, 'Depreciation and amortization', 'Interest expense']
+    .map((n) => `Budget!$${BY}$${bo[n]}`).join('-');
+  check(sm, cHead + 2, 2, `Expenses!$${col(E.mc + 12)}$${exTot}-${exLines}`);
+  label(sm, cHead + 3, 1, 'Every cost has a department');
+  check(sm, cHead + 3, 2, `D${dTot}-Headcount!$${HY}$${sal}-Expenses!$${col(E.mc + 12)}$${exTot}`);
+  label(sm, cHead + 4, 1, 'Monthly revenue against annual');
+  check(sm, cHead + 4, 2, `Revenue!$${RY}$${R.total}-Revenue!$E$${R.total}`);
+  for (let i = 1; i <= 4; i++) sm.getCell(cHead + i, 1).font = body();
+  note(sm, cHead + 1, 3, 'Each check should say Agrees.');
+
+  // Open on the result, with the inputs a click away.
+  await save(wb, 'annual-business-budget.xlsx');
+  setTheme('house');
+}
+
+// ---------------------------------------------------------------
 
 const BUILDERS = {
   'monthly-budget-planner': () => budgetPlanner(),
@@ -3001,6 +3986,8 @@ const BUILDERS = {
   'prepaid-expense-schedule': () => prepaidSchedule(),
   'accrued-expenses-schedule': () => accrualsSchedule(),
   'audit-sample-selector': () => auditSample(),
+  'profit-and-loss-statement': () => profitAndLoss(),
+  'annual-business-budget': () => annualBudget(),
 };
 
 /**

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { JsonLd } from '@/lib/json-ld';
 import { collectionSchema } from '@/lib/schema';
-import TemplateBrowser from '@/components/TemplateBrowser';
+import TemplateBrowser, { type TemplateCard } from '@/components/TemplateBrowser';
 import { TEMPLATES, getTemplateCategories } from '@/lib/templates';
 
 export const metadata: Metadata = {
@@ -12,6 +12,12 @@ export const metadata: Metadata = {
 };
 
 export default function TemplatesPage() {
+  // Cards carry the short summary only, so the full descriptions are not repeated here.
+  const cards: TemplateCard[] = TEMPLATES.map(
+    ({ slug, title, summary, category, difficulty, sheets, formulas, file }) => ({
+      slug, title, summary, category, difficulty, sheets, formulas, file,
+    })
+  );
   return (
     <>
       <JsonLd
@@ -34,7 +40,7 @@ export default function TemplatesPage() {
             documented, they do not break when you add a row, and they are free.
           </p>
         </div>
-        <TemplateBrowser templates={TEMPLATES} categories={getTemplateCategories()} />
+        <TemplateBrowser templates={cards} categories={getTemplateCategories()} />
       </div>
     </section>
     </>
