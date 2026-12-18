@@ -343,6 +343,8 @@ input { font-family: inherit; font-size: inherit; }
 .foot-col a { display: block; font-size: 14.5px; padding: 4px 0; color: #a8d6c6; transition: 0.15s; }
 .foot-col a:hover { color: #fff; }
 .foot-btm { border-top: 1px solid rgba(255, 255, 255, 0.11); padding: 19px 24px; font-size: 13px; color: #6fa695; }
+.foot-btm a { color: #a8d6c6; transition: 0.15s; }
+.foot-btm a:hover { color: #fff; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
