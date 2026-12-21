@@ -11,6 +11,9 @@ name: Publish scheduled content
 #
 # Run it by hand from Actions > "Publish scheduled content" > Run workflow, for
 # example after a publishing day was missed.
+#
+# Telegram: the deploy it starts sends the "published on schedule" alert with each
+# page's title and link. If this check itself fails, it sends a failure alert.
 
 on:
   schedule:
@@ -40,6 +43,7 @@ jobs:
           today=$(TZ=Asia/Karachi date +%F)
           echo "Today in Pakistan: $today"
           due=""
+          pages=""
           for dir in blog formulas guides; do
             case "$dir" in
               blog) base="/blog" ;;
@@ -55,12 +59,13 @@ jobs:
               url="https://exploreexcel.com$base/$slug/"
               code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
               echo "$slug (publish $when): $code"
-              if [ "$code" != "200" ]; then due="$due $slug"; fi
+              if [ "$code" != "200" ]; then due="$due $slug"; pages="${pages:+$pages,}$dir/$slug"; fi
             done
           done
           if [ -n "$due" ]; then
             echo "Due and not live yet:$due"
             echo "deploy=true" >> "$GITHUB_OUTPUT"
+            echo "pages=$pages" >> "$GITHUB_OUTPUT"
           else
             echo "Nothing due. No deploy."
             echo "deploy=false" >> "$GITHUB_OUTPUT"
@@ -70,7 +75,8 @@ jobs:
         if: steps.due.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"
+          PAGES: ${{ steps.due.outputs.pages }}
+        run: gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY" -f scheduled_pages="$PAGES"
 
       # GitHub switches off scheduled workflows in a repository with no activity
       # for 60 days. Re-enabling this workflow on every run is meant to keep the
@@ -82,3 +88,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/scheduled-publish.yml/enable"
+
+      - name: Telegram alert if this check failed (only when the Telegram secrets are set)
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
+          EX_STATUS: ${{ job.status }}
+          EX_EVENT: ${{ github.event_name }}
+          EX_WORKFLOW: scheduled-publish
+          EX_PAGES: ${{ steps.due.outputs.pages }}
+          EX_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/telegram-alert.mjs
