@@ -1,0 +1,160 @@
+---
+slug: spill-error-excel
+title: '#SPILL! in Excel: what it means and how to fix each cause'
+category: Troubleshooting
+summary: 'A #SPILL! error means the formula worked but has nowhere to put its results. Here is each cause, how to tell which one you have, and the fix, plus how to reference a spilled list safely.'
+description: 'Fix #SPILL! in Excel 365 and 2021: blocked spill ranges, hidden spaces, merged cells, Tables, whole-column references, the @ operator and spill references.'
+updated: 2027-01-15
+publish: 2027-01-15
+readingTime: 8
+related: [FILTER, UNIQUE, SORT, SUMIFS]
+---
+
+`#SPILL!` is the most misunderstood error in modern Excel, because the formula that shows it is usually correct. It calculated a result several cells big, looked at the cells it needed, found them unavailable, and refused to overwrite anything.
+
+So the fix is almost never in the formula. It is in the cells around it. This guide covers each cause, in the order you are likely to meet them, using one bills list.
+
+## What spilling is
+
+In Excel 365 and Excel 2021, a single formula can return many values. It fills, or spills into, as many cells as the answer needs. Here is a bills list in `A1:D11`:
+
+| Invoice | Vendor | Status | Amount |
+|---|---|---|---|
+| INV-2231 | Northaero Supplies | Open | $4,860.00 |
+| BL-88310 | Brightline Logistics | Paid | $1,275.50 |
+| 10442 | Cedar Office Supply | Open | $412.80 |
+| RENT-DEC | Keystone Facilities | Paid | $2,500.00 |
+| 7730-1126 | Metro Power & Light | Open | $938.42 |
+| BL-88452 | Brightline Logistics | Open | $2,140.00 |
+| DC-5521 | Delta Castings | Open | $9,600.00 |
+| 10467 | Cedar Office Supply | Paid | $412.80 |
+| RENT-JAN | Keystone Facilities | Open | $2,500.00 |
+| 7730-1226 | Metro Power & Light | Open | $1,012.66 |
+
+Type this once, in `F2`:
+
+<Formula>=SORT(UNIQUE(B2:B11))</Formula>
+
+It returns six vendors, alphabetical, in `F2:F7`. Only `F2` holds the formula. The other five cells show results that belong to it, and Excel draws a thin border around the whole block when you select any of them. The [UNIQUE](/formulas/unique/) and [SORT](/formulas/sort/) pages explain the functions themselves.
+
+The open bills come out the same way, seven rows and four columns starting in `K2`:
+
+<Formula>=FILTER(A2:D11, C2:C11="Open", "None")</Formula>
+
+That formula needs every cell in `K2:N8` to be free. If one is not, you get `#SPILL!` in `K2` and nothing else. Older versions of Excel have no spilling and no `#SPILL!`; there, FILTER, UNIQUE and SORT return `#NAME?`.
+
+<Callout type="tip" title="Ask Excel which cause it is">
+Select the cell showing `#SPILL!` and click the warning icon beside it. The first line of the menu names the reason, such as Spill range isn't blank or Spill range has merged cells. The dashed border on the sheet shows the range the formula wants, and Select Obstructing Cells jumps straight to whatever is in the way.
+</Callout>
+
+## 1. Something is in the spill range
+
+By far the most common cause. A value, a note, a stray formula: anything in a cell the result needs.
+
+The version that catches people out is the one that appears weeks later. Say you type a total in `K9`, just under the seven open bills. It works today. Next week an eighth bill is marked Open, the FILTER result needs row 9, the total is in the way, and the whole list turns into `#SPILL!`. Nobody touched the formula.
+
+A spill grows and shrinks with the data, so plan for its largest size:
+
+- Put headings and totals **above** a spilled list, or beside it, never directly underneath.
+- Give big results a sheet of their own, where nothing else can get in the way.
+- Total a spill with a formula that grows with it. For the amounts in the FILTER result: `=SUM(INDEX(K2#,0,4))`, explained below.
+
+### Invisible blockers
+
+When the dashed range looks empty and the error stays, something in it is invisible:
+
+- **A space.** Some people "clear" a cell by typing a space. That is content.
+- **A formula returning `""`.** Common when a dynamic formula replaces an older sheet. The old `=IF(B5="","",...)` formulas, filled down a column, still sit there showing nothing.
+- **White text, or a value in a hidden row or column.**
+
+Select Obstructing Cells finds all of these. `=COUNTA(K3:N20)` counts every non-empty cell in an area, spaces and `""` formulas included, so 0 means the area is truly clear. Select the cells and press `Delete`.
+
+Formatting does not block a spill. Borders, fill colors and number formats in the spill range are fine, and the results take on the formatting already there.
+
+## 2. Merged cells in the way
+
+A spill cannot write into a merged cell, even an empty one. The menu reason is Spill range has merged cells.
+
+This usually means a heading somewhere in the sheet was merged across several columns, and a spill now runs through it. Unmerge the cells. To keep a heading centered across columns, use Center Across Selection instead, as described in [stop using merged cells](/blog/merged-cells/). It looks identical and does not block anything.
+
+## 3. The formula is inside an Excel Table
+
+Dynamic array formulas cannot spill inside an Excel Table. If you convert the bills list to a Table and type `=UNIQUE([Vendor])` into a new column, you get `#SPILL!` with the reason Spill range in table.
+
+A formula in a Table column must return one value per row. Two fixes:
+
+1. Move the spilling formula outside the Table, which is the better answer. A formula like `=SORT(UNIQUE(Bills[Vendor]))` next to a Table named Bills is the ideal setup, because the Table grows as bills are added and the spill follows it.
+2. Convert the Table back to a normal range from the Table Design tab, if you do not need the Table.
+
+## 4. The spill range is too big
+
+A whole-column reference in the wrong place asks for more rows than the sheet has. Say a Vendors sheet holds each vendor's payment terms in column C, and in `E2` you write:
+
+<Formula>=VLOOKUP(B:B, Vendors!A:C, 3, FALSE)</Formula>
+
+`B:B` is 1,048,576 cells, so VLOOKUP returns 1,048,576 answers. Starting in row 2, the last one would land one row past the bottom of the sheet. The reason is Spill range is too big.
+
+Older Excel read `B:B` in row 2 as "the cell in column B on this row", so formulas like this used to work. Three fixes, in order of preference:
+
+1. Look up only the rows that exist: `=VLOOKUP(B2:B11, Vendors!A:C, 3, FALSE)` spills ten answers.
+2. Look up one row and fill down: `=VLOOKUP(B2, Vendors!A:C, 3, FALSE)`.
+3. Keep the old behavior with the `@` operator: `=VLOOKUP(@B:B, Vendors!A:C, 3, FALSE)`.
+
+Even where a whole-column formula fits, entered in row 1, it returns a million results, nearly all for empty rows, and slows the workbook down. Reference the real data range, or a Table column.
+
+## 5. The spill range is unknown
+
+Rare, but confusing when it happens. If the size of the result depends on a volatile function, the size can change on every recalculation, and Excel cannot settle where the spill ends:
+
+<Formula>=SEQUENCE(RANDBETWEEN(1,1000))</Formula>
+
+The reason is Spill range is unknown. RANDARRAY sized by RAND or RANDBETWEEN does the same. The fix is to separate the size from the formula: work out the number of rows in its own cell, paste it as a value, then point SEQUENCE or RANDARRAY at that cell. For audit samples, a fixed size is better practice anyway, as [selecting a random audit sample](/blog/random-sample-audit-excel/) explains.
+
+## The @ operator in older files
+
+Open a workbook built in Excel 2019 or earlier and you may see formulas with an `@` that nobody typed, such as `=@B:B&" - "&@C:C`. Excel adds it where the old formula relied on implicit intersection: picking the single value from the formula's own row out of a range. The `@` keeps the result the same as it was.
+
+Leave it in place. Deleting the `@` turns the formula into a dynamic array formula that tries to return the whole range, which is how a tidy-up produces `#SPILL!` in a file that worked for years.
+
+The reverse also matters. A spilling formula sent to someone on Excel 2019 does not spill there, and the new functions return `#NAME?`. If a workbook leaves your organization, check what version the recipient uses.
+
+## Referencing a spill: the # operator
+
+Once a result spills, refer to all of it by adding `#` to the first cell. `F2#` means "the whole spill range from `F2`", however many rows it has today.
+
+<Formula>=SUMIFS(D2:D11, B2:B11, F2#, C2:C11, "Open")</Formula>
+
+Entered in `G2`, this spills six open totals, one beside each vendor:
+
+| Vendor | Open |
+|---|---|
+| Brightline Logistics | $2,140.00 |
+| Cedar Office Supply | $412.80 |
+| Delta Castings | $9,600.00 |
+| Keystone Facilities | $2,500.00 |
+| Metro Power & Light | $1,951.08 |
+| Northaero Supplies | $4,860.00 |
+
+Add a vendor within the referenced range, or make the bills list a Table so the range grows by itself, and both columns grow by one row. A fixed reference like `F2:F7` would miss it. More uses:
+
+- `=ROWS(K2#)` counts the open bills: 7.
+- `=SUM(INDEX(K2#,0,4))` totals the fourth column of the FILTER result: $21,463.88. In Excel 365, `=SUM(CHOOSECOLS(K2#,4))` does the same.
+- `=$F$2#` as the source of a data validation list gives a dropdown that updates itself.
+- From another sheet: `=COUNTA(Summary!F2#)`.
+
+`F2#` only works while `F2` holds a formula that is spilling. If that formula is blocked, every formula that references `F2#` returns an error too, so one `#SPILL!` can break a whole summary. Fix the first one and the rest recover.
+
+<Callout type="warning" title="Separators differ by region">
+In locales that use a comma as the decimal mark, Excel uses a semicolon between arguments: `=FILTER(A2:D11; C2:C11="Open"; "None")`. The formulas here use commas.
+</Callout>
+
+## The order to check in
+
+1. Click the warning icon and read the reason.
+2. Use Select Obstructing Cells and clear what it finds, including spaces and `""` formulas.
+3. Unmerge anything in the dashed range.
+4. Move the formula out of any Excel Table.
+5. Replace whole-column references with the real range, or put back a deleted `@`.
+6. Move totals and notes above or beside the spill, so it has room to grow.
+
+Step 6 is the one that stops the error coming back.

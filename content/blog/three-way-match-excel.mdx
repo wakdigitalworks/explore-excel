@@ -1,0 +1,171 @@
+---
+slug: three-way-match-excel
+title: How to do a three-way match in Excel (PO, receipt and invoice)
+category: Accounting
+summary: Match every invoice line to its purchase order and goods received note, allow for partial deliveries and small price differences, and get a plain Pay or Hold for each invoice.
+description: Three-way match in Excel. Match PO, goods received note and invoice line by line, set price tolerances, handle partial deliveries and flag every exception.
+updated: 2027-02-05
+publish: 2027-02-05
+readingTime: 9
+template: purchase-order
+related: [XLOOKUP, SUMIFS, IF, AND]
+---
+
+A three-way match checks three documents before an invoice is paid. The purchase order says what you agreed to buy and at what price. The goods received note (GRN) says what actually arrived. The supplier invoice says what you are being asked to pay. If all three agree, you pay. If they do not, someone needs to know why before the money goes.
+
+Plenty of businesses still do this in Excel, because their system does not or because an auditor is testing what it let through. Either way, match line by line, not invoice by invoice: an invoice total can agree while one line on it is wrong.
+
+A PO log like [this purchase order tracker](/blog/purchase-order-tracker-excel/) tells you which orders are open. This post goes one level down, to the item lines.
+
+## The three sheets
+
+Keep each document type on its own sheet, one row per line.
+
+**PO sheet:** PO number, item code, quantity ordered, unit price, and a key column that joins PO and item:
+
+<Formula>=A2&"|"&B2</Formula>
+
+**GRN sheet:** GRN number, PO number, item code, quantity received. One row per delivery, so a line delivered in two loads has two rows.
+
+**Invoices sheet:** invoice number, PO number, item code, quantity billed, unit price billed. The matching columns go here.
+
+Match on PO number plus item code. Item alone fails when the same item is on two POs at different prices, and PO alone cannot tell one line from another.
+
+The tolerances go on a Settings sheet: `2%` in `Settings!B1` and `$50` in `Settings!B2`.
+
+## The example
+
+Four POs, ten GRN lines and twelve invoice lines from five invoices. These are the invoice lines:
+
+| Invoice | PO | Item | Qty billed | Price billed |
+|---|---|---|---|---|
+| NA-7781 | PO-2207 | HH-12 | 40 | $18.50 |
+| NA-7781 | PO-2207 | PG-100 | 10 | $66.50 |
+| DF-30412 | PO-2215 | HB-M10 | 50 | $22.40 |
+| DF-30412 | PO-2215 | LW-10 | 50 | $6.80 |
+| DF-30412 | PO-2215 | AB-16 | 120 | $3.19 |
+| BP-11920 | PO-2219 | CC-24 | 1,200 | $0.86 |
+| BP-11920 | PO-2219 | PL-48 | 80 | $11.00 |
+| BP-12007 | PO-2219 | CC-24 | 800 | $0.89 |
+| KI-5520 | PO-2224 | SG-L | 300 | $2.95 |
+| KI-5520 | PO-2224 | AC-50 | 2 | $4,920.00 |
+| KI-5520 | PO-2224 | WR-332 | 25 | $48.00 |
+| KI-5520 | PO-2224 | FRT | 1 | $185.00 |
+
+Two details from the other sheets matter. PO-2215 ordered 50 boxes of HB-M10, but only 30 have been received so far. PO-2219 ordered 2,000 CC-24 cartons, delivered in two loads of 1,200 and 800 on two separate GRNs.
+
+## Step 1: Pull the PO price
+
+With the PO number in `B2` and the item in `C2`, build the same key and look it up on the PO sheet:
+
+<Formula>=XLOOKUP(B2&"|"&C2, PO!$E$2:$E$100, PO!$D$2:$D$100, "Not on PO")</Formula>
+
+The fourth argument returns `Not on PO` instead of `#N/A`. That is a finding in itself, so you want it in words. [XLOOKUP](/formulas/xlookup/) needs Excel 365 or 2021. In older versions use INDEX and MATCH:
+
+<Formula>=IFERROR(INDEX(PO!$D$2:$D$100, MATCH(B2&"|"&C2, PO!$E$2:$E$100, 0)), "Not on PO")</Formula>
+
+If a key that should match does not, it is nearly always a stray space or an item code stored as a number on one sheet and text on the other. The checks in [why your VLOOKUP returns #N/A](/blog/vlookup-not-working/) apply here unchanged.
+
+## Step 2: Total received for the line
+
+Partial deliveries mean one PO line can have several GRN rows, so do not look up a single receipt. Add them all up with [SUMIFS](/formulas/sumifs/):
+
+<Formula>=SUMIFS(GRN!$D$2:$D$200, GRN!$B$2:$B$200, B2, GRN!$C$2:$C$200, C2)</Formula>
+
+For CC-24 this returns 2,000, the two loads together. For WR-332 it returns 0, because nothing has been received.
+
+## Step 3: Billed to date, not just this invoice
+
+Suppliers often invoice partial deliveries as they ship, so the test is whether everything billed so far on the PO line is more than received. A running SUMIFS does that:
+
+<Formula>=SUMIFS($D$2:D2, $B$2:B2, B2, $C$2:C2, C2)</Formula>
+
+Only the first cell of each range is locked, so each row counts itself plus every earlier line for the same PO and item. On the second CC-24 invoice it returns 2,000: 1,200 plus 800.
+
+This only works if the invoice lines are in the order they were received. Sort by invoice date before you copy the formula down.
+
+## Step 4: Price variance and tolerance
+
+Exact price matches are too strict for real purchasing. Rounding and small surcharges produce cents of variance nobody should chase, so set a tolerance.
+
+The price variance in dollars, with the PO price in `F2`:
+
+<Formula>=IF(ISNUMBER(F2), ROUND((E2-F2)*D2, 2), 0)</Formula>
+
+The allowed variance, here 2% of the line at PO price or $50, whichever is lower:
+
+<Formula>=IF(ISNUMBER(F2), ROUND(MIN(Settings!$B$1*D2*F2, Settings!$B$2), 2), 0)</Formula>
+
+Why both? A percentage alone lets big lines through: the AC-50 compressors, billed at $4,920 against $4,850, are only 1.44% over, but that is $140. A dollar cap alone lets small lines through at any percentage. Some businesses use whichever is higher instead, to cut noise. That is a policy decision, so write it down and keep it in the Settings cells, not inside the formulas.
+
+<Callout type="tip" title="Quantity tolerance">
+Most AP policies allow no quantity tolerance on billing: you never pay for more than you received. If you buy bulk goods by weight, where deliveries run a little over, add a quantity tolerance cell and compare billed to date with received times one plus that percentage.
+</Callout>
+
+## Step 5: One status per line
+
+With PO price in `F`, received in `G`, billed to date in `H`, price variance in `I` and allowed variance in `J`:
+
+<Formula>=IF(NOT(ISNUMBER(F2)), "Not on PO", IF(G2=0, "No receipt", IF(AND(H2>G2, ABS(I2)>J2), "Qty and price", IF(H2>G2, "Qty over receipt", IF(ABS(I2)>J2, "Price over tolerance", IF(I2=0, "Match", "Within tolerance"))))))</Formula>
+
+The tests run from most serious to least, and [IF](/formulas/if/) stops at the first one that is true. [AND](/formulas/and/) catches a line that fails on both quantity and price. `ABS` makes the price test work in both directions. If your policy only holds overcharges, use `I2>J2` instead of `ABS(I2)>J2`.
+
+Some locales use `;` instead of `,` between arguments. The formulas are otherwise the same.
+
+## The result
+
+| Invoice | Item | PO price | Received | Billed to date | Variance | Allowed | Status |
+|---|---|---|---|---|---|---|---|
+| NA-7781 | HH-12 | $18.50 | 40 | 40 | $0.00 | $14.80 | Match |
+| NA-7781 | PG-100 | $64.00 | 10 | 10 | $25.00 | $12.80 | Price over tolerance |
+| DF-30412 | HB-M10 | $22.40 | 30 | 50 | $0.00 | $22.40 | Qty over receipt |
+| DF-30412 | LW-10 | $6.80 | 50 | 50 | $0.00 | $6.80 | Match |
+| DF-30412 | AB-16 | $3.15 | 120 | 120 | $4.80 | $7.56 | Within tolerance |
+| BP-11920 | CC-24 | $0.86 | 2,000 | 1,200 | $0.00 | $20.64 | Match |
+| BP-11920 | PL-48 | $11.00 | 80 | 80 | $0.00 | $17.60 | Match |
+| BP-12007 | CC-24 | $0.86 | 2,000 | 2,000 | $24.00 | $13.76 | Price over tolerance |
+| KI-5520 | SG-L | $2.95 | 300 | 300 | $0.00 | $17.70 | Match |
+| KI-5520 | AC-50 | $4,850.00 | 2 | 2 | $140.00 | $50.00 | Price over tolerance |
+| KI-5520 | WR-332 | $48.00 | 0 | 25 | $0.00 | $24.00 | No receipt |
+| KI-5520 | FRT | Not on PO | 0 | 1 | $0.00 | $0.00 | Not on PO |
+
+Six lines pass, including AB-16, which is $4.80 over but inside its $7.56 allowance. Six are exceptions, worth $13,722.00 of the $17,981.80 billed.
+
+## Step 6: Pay or hold each invoice
+
+AP pays invoices, not lines, so roll the status up. An invoice can be paid only if none of its lines is an exception:
+
+<Formula>=IF(COUNTIFS($A$2:$A$13, A2, $K$2:$K$13, "<>Match", $K$2:$K$13, "<>Within tolerance")=0, "Pay", "Hold")</Formula>
+
+Only BP-11920 comes out as Pay. The other four invoices are on hold.
+
+## How AP clears the exceptions
+
+Each status goes to a different person, which is why labels beat a TRUE or FALSE:
+
+- **Price over tolerance** goes to the buyer. Either the vendor raised the price without agreement, and you ask for a credit note, or purchasing agreed a new price and forgot to amend the PO. PG-100 at 3.9% over is the first kind until someone proves otherwise.
+- **Qty over receipt** goes to receiving. Either the other 20 boxes of HB-M10 arrived and nobody posted the GRN, or they are still on the way. Many businesses short-pay here: pay for the 30 received, $672.00, and hold the $448.00 balance.
+- **No receipt** is an invoice billed before the goods arrived. Hold it. When the GRN is posted, the SUMIFS picks it up and the line turns to Match on its own.
+- **Not on PO** is often freight. Check the PO terms. If delivery was meant to be included, reject the charge. If not, the buyer amends the PO before it is paid.
+
+Never overwrite a status by hand. Add a note column beside it instead.
+
+## The auditor's angle
+
+Run the same match on a year of paid invoices and the questions change from "should we pay?" to "should we have paid?"
+
+**Invoices paid without a GRN.** Any paid line with received at zero means the control was bypassed. Look at who approved it and whether the goods ever arrived. Services often have no GRN by design, so separate those out before you report the count.
+
+**Price creep.** Within tolerance is not the same as agreed. Sort paid lines by vendor and item and look at the price over time. A vendor that bills 1.5% over PO on every invoice stays under a 2% tolerance forever. AB-16 at $3.19 against $3.15 is that kind of line.
+
+**Split invoices.** Two invoices for half a line each can keep each price variance under the $50 cap. Total the variance per PO line with SUMIFS to see the whole amount.
+
+**Tolerances too wide.** A 10% tolerance turns the match into a formality. Ask who set it, and when.
+
+The three-way match also feeds two other checks. An invoice that passes can still be a second copy of one already paid, so run [the duplicate payment check](/blog/find-duplicate-payments-excel/) as well. And a supplier invoice held as No receipt or Qty over receipt will show up as open on their statement, which is the first thing to look for in [a vendor statement reconciliation](/blog/vendor-statement-reconciliation-excel/).
+
+## Use the template
+
+The free Purchase order template covers the first document of the three. It has the purchase order form itself, with line items, quantity times unit price, sales tax from a Settings sheet and a total that prints on one page, and a PO log that tracks order value, received value, outstanding value, days late and an aging status for every order, with a summary of what you are still committed to.
+
+It does not include GRN or invoice sheets or the match columns, and the log records received value per order, not quantities per item. To run the match in this post, add PO lines, GRN and Invoices sheets beside it, one item per row as shown above, and put the two tolerances in spare cells that the formulas point to.

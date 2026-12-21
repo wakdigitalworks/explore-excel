@@ -1,0 +1,146 @@
+---
+slug: excel-formula-not-calculating
+title: Excel formula not calculating? The causes and the fix for each
+category: Troubleshooting
+summary: A formula that shows as text, a total that will not update when you change a number, or a zero you cannot explain. Each has a different cause, and most take ten seconds to fix once you know which one it is.
+description: Excel formula showing as text, not updating or returning 0? Check Text format, Show Formulas, Manual calculation and circular references, and prevent it.
+updated: 2027-01-01
+publish: 2027-01-01
+readingTime: 8
+related: [SUMIFS, VLOOKUP, IFERROR, IF]
+---
+
+"Excel is not calculating" covers three different problems, and the fix for one does nothing for the others. Either the cell shows the formula itself instead of a result, or it shows a result that does not change when the numbers do, or it calculates but the answer is wrong.
+
+Start by working out which one you have.
+
+| What you see | Most likely cause | Where to look |
+|---|---|---|
+| `=SUM(B2:B6)` in the cell, as text | Cell formatted as Text | Section 1 |
+| Every formula on the sheet shows as text | Show Formulas is on | Section 1 |
+| The old answer, which does not update | Calculation set to Manual | Section 2 |
+| `0`, and a warning about circular references | A formula that refers to itself | Section 3 |
+| A number, but the wrong one | The data or the formula logic | Section 4 |
+
+## The example
+
+A December expense summary. The total in `B7` is `=SUM(B2:B6)`:
+
+| Account | Amount |
+|---|---|
+| Rent | 2,500.00 |
+| Utilities | 938.42 |
+| Office supplies | 412.80 |
+| Freight | 1,275.50 |
+| Consulting | 4,860.00 |
+| **Total** | **9,986.72** |
+
+The landlord's invoice comes in at $2,750.00, so you change the rent. The total should become **10,236.72**. Each section below is one reason it does not.
+
+## 1. The cell shows the formula, not the result
+
+### The cell was formatted as Text
+
+By far the most common cause. If a cell is formatted as Text when you type into it, Excel stores whatever you type as text, formulas included. It usually happens in a column set to Text for account codes, or in a sheet built from an export.
+
+The test, in any empty cell:
+
+<Formula>=ISFORMULA(B7)</Formula>
+
+`FALSE` on a cell that shows a formula means Excel holds it as text. `ISFORMULA` is in Excel 2013 and later. In older versions, `=ISTEXT(B7)` returning `TRUE` tells you the same thing.
+
+**Fix:** changing the format alone is not enough, because the formula is already stored as text. Set the cell to General, then click into it, press `F2` and press `Enter`. Excel re-reads the entry and calculates it.
+
+For a whole column, re-entering cells one by one is slow. Select the column, set it to General, then open Find and Replace (`Ctrl` `H`), put `=` in both boxes and press Replace All. Every formula in the selection is re-entered and calculates.
+
+### A space or an apostrophe before the equals sign
+
+A formula only counts as a formula if `=` is the first character. With a leading space or an apostrophe in front, `=SUM(B2:B6)` is text. Formulas copied from a web page or an email often pick up the space.
+
+Click into the cell and look at the formula bar. Delete anything before the `=` and press `Enter`. For many cells, Find and Replace a space followed by `=` with `=` alone.
+
+### Show Formulas is switched on
+
+If every formula on the sheet shows as text and the columns have suddenly widened, this is it. Show Formulas is useful for checking a model and confusing when it is switched on by accident.
+
+The shortcut is `Ctrl` with the grave accent key, the one to the left of `1` on a US keyboard, and it is easy to press by mistake. Press it again, or go to the Formulas tab and click Show Formulas to switch it off. It applies to one sheet at a time, so the other sheets in the workbook can look normal.
+
+## 2. The cell shows an old result
+
+You change the rent to 2,750.00 and the total stays at 9,986.72. The formula is fine. Excel has not recalculated.
+
+### Calculation is set to Manual
+
+Look at the status bar at the bottom of the window. If it says **Calculate**, Excel knows there are formulas waiting to update and is not updating them.
+
+To check the setting directly, go to the Formulas tab and open Calculation Options. It shows Automatic, Automatic Except for Data Tables, or Manual. The same setting is in File, Options, Formulas, under Calculation options.
+
+**Fix:** choose Automatic. The total updates to 10,236.72 straight away.
+
+### Why it was Manual when you never changed it
+
+Calculation mode is not really a setting of one workbook. It applies to Excel as a whole for as long as it is open, and Excel takes it from the first workbook you open in the session.
+
+So if the first file you open this morning is a colleague's large model saved in Manual, every workbook you open after it is also in Manual. When you save your own file, the current mode is saved with it. The next person who opens your file first gets Manual too, and the setting spreads from file to file.
+
+The other common source is a macro. Many macros switch calculation to Manual so they run faster. If one stops halfway with an error before switching it back, Excel stays in Manual until someone notices.
+
+### The recalculation keys
+
+In Manual mode you can still calculate on demand:
+
+| Keys | What it recalculates |
+|---|---|
+| `F9` | Formulas that need it, in all open workbooks |
+| `Shift` `F9` | Formulas that need it, on the active sheet only |
+| `Ctrl` `Alt` `F9` | Every formula in all open workbooks, changed or not |
+| `Ctrl` `Shift` `Alt` `F9` | Rebuilds Excel's record of which cells depend on which, then recalculates everything |
+
+`F9` is enough for most cases. If a number still looks stale after it, `Ctrl` `Alt` `F9` forces a full recalculation.
+
+### Other reasons a result can look stale
+
+**Automatic Except for Data Tables.** Everything recalculates except What-If Analysis data tables. If the only thing not updating is a data table, this is why.
+
+**Links to other workbooks.** A formula that reads from a closed file shows the value it had when the file was last updated. If Excel showed a security warning about links when the file opened and nobody enabled them, those values are as old as the last update. Check them under Data, Edit Links, called Workbook Links in newer versions.
+
+## 3. A circular reference
+
+A circular reference is a formula that depends on its own result. The simplest version is a total that includes itself, such as `=SUM(B2:B7)` typed in `B7`. Excel warns you when you enter it, and the cell shows `0` or the last value it managed to calculate.
+
+To find it, look at the status bar, which shows **Circular References** followed by a cell address. For a list of all of them, go to the Formulas tab, open the arrow next to Error Checking, and choose Circular References.
+
+In the example, fix it by pointing the total at `B2:B6` so it no longer includes its own cell.
+
+Some circular references are intentional, and the classic one in accounting is a bonus calculated on profit after the bonus. If profit before the bonus is $110,000 in `B2` and the bonus is 10% of profit after the bonus, the formula wants to use its own answer. Solve it with algebra instead, because bonus = 10% × (profit − bonus) works out to bonus = 0.1 × profit ÷ 1.1:
+
+<Formula>=0.1*B2/1.1</Formula>
+
+That returns $10,000.00, and 10% of the $100,000.00 left is $10,000.00, so it checks.
+
+<Callout type="warning" title="Iterative calculation hides circular references">
+File, Options, Formulas has a setting called Enable iterative calculation. When it is ticked, Excel stops warning about circular references and calculates them in loops instead. Like the calculation mode, it can carry over from a workbook that was saved with it on, and then an accidental circular reference in your own file goes unnoticed. Leave it off unless a model was designed to need it.
+</Callout>
+
+## 4. It calculates, but the answer is wrong
+
+If the formula updates when you change things, Excel is calculating, and the problem is in the data or the formula. The usual suspects, most common first:
+
+- **Numbers stored as text.** `SUM` skips them without a warning, so a total comes up short or shows `0`. The tests and fixes are in [numbers stored as text](/blog/numbers-stored-as-text-excel/).
+- **A lookup set to approximate match.** A `VLOOKUP` without `FALSE` as its last argument returns a plausible wrong value from unsorted data. See [why your VLOOKUP returns #N/A](/blog/vlookup-not-working/).
+- **A range that does not cover new rows.** A `SUM` over `B2:B6` does not include a row added below it. An Excel Table, or a range that extends past the data, prevents this.
+- **References that moved when copied.** A rate in `$B$1` must keep its dollar signs, or each copied row points at a different cell.
+- **Dates stored as text.** Date arithmetic and `SUMIFS` by date fail on them. See [why Excel dates go wrong](/blog/excel-dates-not-working/).
+- **Rounding in the display.** A total that is a cent off from the visible numbers is adding the full stored values. Use [ROUND](/formulas/round/) on each line if the total must agree with the rounded figures.
+
+To find which part of a long formula is wrong, select the cell and go to Formulas, Evaluate Formula, which works through it one step at a time. Or highlight part of the formula in the formula bar and press `F9` to see what that part returns. Press `Esc` afterwards, not `Enter`, or the result replaces that part of the formula for good.
+
+## Stopping it happening again
+
+- **Check the status bar after opening files from other people.** If it says Calculate, set calculation back to Automatic before you save anything.
+- **Open your own workbook first** when you know you will also open a model that runs in Manual.
+- **If a model really must run in Manual,** tick Recalculate workbook before saving, which appears under the Manual option in File, Options, Formulas. Then at least the saved figures are current.
+- **Keep formula columns in General format.** Only set a column to Text when it holds codes, and never a column that will hold formulas.
+- **Ask whoever writes your macros** to switch calculation back to Automatic in the macro's error handling, not only at the end.
+
+If your computer uses a semicolon as the list separator, type `;` in place of `,` in the formulas above.

@@ -1,0 +1,155 @@
+---
+slug: automatic-invoice-number-excel
+title: Automatic invoice numbers in Excel that never change or repeat
+category: Accounting
+summary: The popular =MAX()+1 and ROW() tricks renumber invoices you have already sent. Here is a register-based method that issues each number once, resets every year if you want, and lets you test for gaps and duplicates the way an auditor would.
+description: Create automatic invoice numbers in Excel like INV-2027-0001 that do not change, reset each year, and pass a gap and duplicate check.
+updated: 2027-01-29
+publish: 2027-01-29
+readingTime: 8
+template: invoice-template
+related: [COUNTIF, FILTER, IF, SUMPRODUCT]
+---
+
+An invoice number has one job: identify one invoice, forever. Once it has gone to a customer, it must never change, never be reused and never be skipped without a record of why. Tax authorities and auditors check all three.
+
+Most "automatic invoice number" tricks fail the first test, because they calculate the number from where a row sits or what else is in the file. This guide shows why, then builds a method that issues each number once and freezes it.
+
+## Why the usual formulas break
+
+Every one of these looks fine on the day you set it up:
+
+| Approach | What goes wrong |
+|---|---|
+| `=MAX($A$1:A1)+1` copied down a register | Delete a row and every number below it drops by one. Sort by client and the numbers are reassigned in the new order. |
+| `=ROW()-1` | The number is the row's position. Insert, delete or sort, and sent invoices get new numbers. |
+| `=COUNTA(A:A)+1` | Delete a cancelled invoice and the next new invoice reuses a number a customer already has. |
+| `=MAX(Log!A:A)+1` in the invoice's own number cell | Right until you log the invoice. Then it moves on, and the saved file shows the next number, not the one you sent. |
+| `=MAX(A:A)+1` on numbers like INV-0001 | `MAX` ignores text and returns 0, so every invoice becomes number 1. |
+
+A formula recalculates whenever anything changes, and an issued invoice number must not. The fix is not a cleverer formula but a rule: **a formula proposes the next number, and once you use it, the number is stored as a value.**
+
+## Keep the sequence as a plain number
+
+Store the running number in its own column as a real number, and build the display version from it. That makes the next number a simple `MAX`. For `INV-2027-0001`, with the sequence in `A2` and the year in `B2`:
+
+<Formula>=IF(A2="","","INV-"&B2&"-"&TEXT(A2,"0000"))</Formula>
+
+`TEXT(A2,"0000")` pads the number to four digits, so 7 becomes `0007`, and the `IF` keeps unused rows blank. This formula is safe because it only reads typed values in its own row, so sorting or deleting other rows cannot change it. Every formula in the table above reads other rows.
+
+## Build an invoice register
+
+The register has one row per number issued, including any you later cancel. Columns are Seq (A), Year (B), Invoice no. (C), Date (D), Client (E), Amount (F) and Status (G):
+
+| Seq | Year | Invoice no. | Date | Client | Amount | Status |
+|---|---|---|---|---|---|---|
+| 1 | 2027 | INV-2027-0001 | 2027-01-04 | Northaero Inc | $2,020.00 | Issued |
+| 2 | 2027 | INV-2027-0002 | 2027-01-06 | Southend Components | $780.00 | Issued |
+| 3 | 2027 | INV-2027-0003 | 2027-01-11 | Cedar Office Supply | $1,150.00 | Issued |
+| 4 | 2027 | INV-2027-0004 | 2027-01-13 | Brightline Logistics | $3,400.00 | Void |
+| 6 | 2027 | INV-2027-0006 | 2027-01-19 | Keystone Facilities | $2,500.00 | Issued |
+| 7 | 2027 | INV-2027-0007 | 2027-01-21 | Metro Power & Light | $938.42 | Issued |
+| 7 | 2027 | INV-2027-0007 | 2027-01-21 | Delta Castings | $9,600.00 | Issued |
+| 8 | 2027 | INV-2027-0008 | 2027-01-26 | Northaero Inc | $1,640.00 | Issued |
+
+It has two problems on purpose. Number 5 is missing, because someone deleted an invoice, and number 7 was used twice, because two people worked from two copies of the file. The checks further down find both.
+
+### The next-number cell
+
+Put the year you are issuing in a cell off to the side, say `K1`, then calculate the next sequence number for that year in `K2`:
+
+<Formula>=MAXIFS($A$2:$A$500,$B$2:$B$500,K1)+1</Formula>
+
+For 2027 that returns 9. Change `K1` to 2028 and there are no matching rows, so the sequence restarts at 1. That is your annual reset, and the year in the number keeps `INV-2028-0001` distinct from `INV-2027-0001`. Most rules that require sequential numbers accept a new series each year as long as every number stays unique, but check the rules where you file.
+
+`MAXIFS` needs Excel 2019 or later. In older versions this does the same without being entered as an array formula:
+
+<Formula>=SUMPRODUCT(MAX(($B$2:$B$500=K1)*$A$2:$A$500))+1</Formula>
+
+Without a yearly reset, `=MAX($A$2:$A$500)+1` is enough. It is safe here because it only proposes a number. Show the full number in `K3`:
+
+<Formula>="INV-"&K1&"-"&TEXT(K2,"0000")</Formula>
+
+### Issuing a number
+
+1. Type the number from `K2` into the Seq column of the next empty row, with the year beside it, or copy `K2` and paste it as a value (Paste Special, Values).
+2. Fill in the date, client and amount straight away, so the row is visibly taken.
+3. Copy the invoice number from column C and paste it as a value into the invoice.
+
+`K2` moves on to 10 as soon as row 9 is filled, but row 9 now holds a typed 9 that nothing can recalculate.
+
+<Callout type="warning" title="Never delete a row from the register">
+If an invoice is cancelled, keep its row, mark it Void and note why. Deleting it creates exactly the gap an auditor will ask about.
+</Callout>
+
+## When a short macro is reasonable
+
+The register needs no VBA, and for one person issuing a few invoices a day it is enough. A macro earns its place when several people issue invoices from one shared file, or when you want the number written as a value in one click:
+
+```
+Sub IssueInvoiceNumber()
+    Dim reg As Worksheet, r As Long, yr As Long, seq As Long
+    Set reg = ThisWorkbook.Worksheets("Register")
+    yr = Year(Date)
+    seq = Application.WorksheetFunction.MaxIfs(reg.Range("A:A"), reg.Range("B:B"), yr) + 1
+    r = reg.Cells(reg.Rows.Count, "A").End(xlUp).Row + 1
+    reg.Cells(r, "A").Value = seq
+    reg.Cells(r, "B").Value = yr
+    reg.Cells(r, "C").Value = "INV-" & yr & "-" & Format(seq, "0000")
+    reg.Cells(r, "D").Value = Date
+    ThisWorkbook.Worksheets("Invoice").Range("D2").Value = reg.Cells(r, "C").Value
+    ThisWorkbook.Save
+End Sub
+```
+
+It writes the next number for the current year as values in the first empty row of the Register sheet, puts it in cell `D2` of the Invoice sheet, and saves. Change the sheet names and cell to match your file. `MaxIfs` needs Excel 2019 or later.
+
+Save the file as an Excel Macro-Enabled Workbook (.xlsm), because a .xlsx file cannot hold macros. Ctrl+Z cannot undo what a macro writes. And run it from a button, never when the workbook opens, or every look at an old invoice uses up a number and leaves a gap.
+
+## The audit angle: testing for gaps and duplicates
+
+An unbroken sequence is evidence that sales records are complete. That is why VAT rules in the UK, the EU and many other countries require unique, sequential invoice numbers, and why auditors test the sequence when they audit revenue.
+
+**Gaps** suggest an invoice was issued and never recorded. The innocent version is a deleted draft. The one auditors look for is a sale that was paid and never reached the books, and a tax inspector may assume the same and estimate the missing sales.
+
+**Duplicates** mean a customer billed twice, or two different sales sharing one number, which makes it easy for one to vanish from the records.
+
+### Duplicate check
+
+In a helper column beside the register:
+
+<Formula>=IF(C2="","",COUNTIF($C$2:$C$500,C2)>1)</Formula>
+
+[COUNTIF](/formulas/countif/) counts how often each invoice number appears. Both rows numbered `INV-2027-0007` return `TRUE`.
+
+A Data Validation rule on the Seq column (Data, Data Validation, Allow: Custom) with `=COUNTIFS($A$2:$A$500,A2,$B$2:$B$500,B2)=1` blocks a typed duplicate. It does not check pasted values, so keep the helper column too.
+
+### Sequence check
+
+Sort the register by year and then by Seq. In row 3, compare each row with the one above:
+
+<Formula>=IF(B3<>B2,IF(A3=1,"","Check start"),IF(A3=A2,"Duplicate",IF(A3<>A2+1,"Gap before this row","")))</Formula>
+
+On the example, number 6 shows "Gap before this row" and the second 7 shows "Duplicate". When the year changes, it checks that the new year starts at 1.
+
+### Listing every missing number
+
+A count of `MAX - MIN + 1 - COUNT` looks like a gap test, but on the example it returns 0: eight numbers expected, eight rows found. The duplicate 7 hides the missing 5. List the missing numbers directly instead. In Excel 365 or 2021:
+
+<Formula>=LET(s,FILTER($A$2:$A$500,$B$2:$B$500=2027),all,SEQUENCE(MAX(s)),FILTER(all,ISNA(MATCH(all,s,0)),"No gaps"))</Formula>
+
+`SEQUENCE(MAX(s))` lists 1 to the highest number issued, `MATCH` looks for each, and [FILTER](/formulas/filter/) keeps those it cannot find. On the example it returns 5.
+
+For every gap and duplicate, write down the explanation: a void with its copy kept, a deleted draft, a duplicate corrected by credit note. A short list of explained exceptions is what an auditor wants to see. The payables version of this test, where the risk is paying a supplier twice, is in [how to find duplicate invoices and payments](/blog/find-duplicate-payments-excel/).
+
+Some regional settings use a semicolon instead of a comma between arguments. If Excel rejects a formula, swap each comma for a semicolon.
+
+## Use the template
+
+The free Invoice template takes the frozen-number approach: the invoice number is a typed cell on the Invoice sheet, next to the invoice date and a due date calculated from your payment terms, so it cannot change after you send the invoice. Its Invoice log sheet records each invoice's number, client, issue date, due date, amount and status, with the total of everything marked Unpaid at the top. That log is your register.
+
+The template does not generate numbers. To add a next-number prompt, put this in a spare cell on the Invoice log. It reads the last four digits of each number in column A:
+
+<Formula>="INV-"&TEXT(MAX(IFERROR(--RIGHT(A8:A107,4),0))+1,"0000")</Formula>
+
+With the sample rows it returns `INV-0003`. It needs Excel 365 or 2021; in older versions, confirm it with Ctrl+Shift+Enter. To flag a repeated number, add a conditional formatting rule to `A8:A107` using `=AND(A8<>"",COUNTIF($A$8:$A$107,A8)>1)`.
