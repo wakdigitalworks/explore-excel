@@ -142,6 +142,29 @@ Cloudflare over Vercel for one specific reason: Vercel's Hobby tier prohibits
 commercial use, and this site is intended to sell templates and run display
 advertising. Cloudflare's free tier permits it.
 
+### Telegram alerts
+
+The deploy and "Publish scheduled content" workflows can message you on Telegram
+(`scripts/telegram-alert.mjs`):
+
+- a publishing day puts pages live: each page's title and link, flagged if it does not answer yet
+- a deploy run by hand succeeds (use this as a test)
+- any deploy or scheduled publishing check fails or is cancelled
+
+An ordinary deploy after a merge that succeeds sends nothing. A Telegram problem never fails a run.
+
+Alerts are off until these repository secrets exist (Settings > Secrets and variables > Actions):
+
+- `TELEGRAM_BOT_TOKEN`: the bot's token from @BotFather
+- `TELEGRAM_CHAT_ID`: the group's ID (starts with `-100`) or your private chat ID
+- `TELEGRAM_TOPIC_ID` (optional): the Topics tab to post in, its `message_thread_id`
+
+To give Explore Excel its own tab in a group that uses Topics: create a topic named
+"Explore Excel", send `/start@yourbotname` inside it, open
+`https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `"message_thread_id"` from the
+newest message. If the topic ID is wrong or the tab is deleted, the alert still arrives, in
+the group's General tab. Test with Actions > "Deploy exploreexcel.com" > Run workflow.
+
 ### Environment variables
 
 Copy `.env.example` to `.env.local` and fill in:

@@ -5,10 +5,18 @@ name: Deploy exploreexcel.com
 # It runs the same commands as "npm run deploy" on your computer, with the same wrangler.toml,
 # so the D1 database, the AI binding, the Worker's secrets (RESEND_API_KEY) and the custom
 # domain stay exactly as they are. wrangler.toml has no routes, so the domain is never touched.
+# Optional Telegram alerts (scripts/telegram-alert.mjs): pages put live on a publishing day,
+# deploys run by hand, and any failure. They turn on once the TELEGRAM_BOT_TOKEN and
+# TELEGRAM_CHAT_ID secrets are added; optional TELEGRAM_TOPIC_ID sends them to one Topics tab.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      scheduled_pages:
+        description: Set by "Publish scheduled content" (pages due today, for the alert). Leave empty.
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -44,3 +52,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx opennextjs-cloudflare deploy
+
+      - name: Telegram alert (only when the TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets are set)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
+          EX_STATUS: ${{ job.status }}
+          EX_EVENT: ${{ github.event_name }}
+          EX_WORKFLOW: deploy
+          EX_PAGES: ${{ inputs.scheduled_pages }}
+          EX_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/telegram-alert.mjs
