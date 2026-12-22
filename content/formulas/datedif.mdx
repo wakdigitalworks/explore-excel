@@ -3,7 +3,7 @@ slug: datedif
 name: DATEDIF
 category: Date
 summary: Difference between two dates
-description: DATEDIF returns the gap between two dates in whole years, months or days. It is undocumented in modern Excel and missing from the function list, yet it still works and remains the simplest way to calculate an age or a length of service.
+description: DATEDIF returns the gap between two dates in whole years, months or days. It is missing from Excel's function list and formula AutoComplete, yet it still works and remains the simplest way to calculate an age or a length of service.
 versions: [All versions]
 updated: 2026-07-23
 readingTime: 5
@@ -58,7 +58,7 @@ mistakes:
     body: DATEDIF with "M" truncates. From 31 January to 28 February returns 0, because a full month has not elapsed. That is correct for length of service and wrong for anything needing a proportion.
 faq:
   - q: Why is DATEDIF not in the function list?
-    a: Microsoft has never formally documented it, keeping it for compatibility with Lotus 1-2-3. It works in every version including Excel 365, but you have to type it from memory.
+    a: Microsoft keeps it only to support older workbooks from Lotus 1-2-3, so it is left out of the function list, although it does have a Microsoft Support page. It works in every version including Excel 365, but you have to type it from memory.
   - q: How do I calculate an age?
     a: =DATEDIF(birthdate, TODAY(), "Y") gives whole years, which is how age is normally counted. Dividing days by 365 is close but wrong across leap years.
   - q: What do YM, YD and MD do?
@@ -75,7 +75,7 @@ faq:
 
 <Formula>=DATEDIF(B2, C2, "Y")</Formula>
 
-Whole completed years only. Load the second preset and you will see someone eleven months into the job return 0 — correct for a service calculation, and surprising if you expected rounding.
+Whole completed years only. Load the fourth preset and you will see someone eleven months into the job return 0 — correct for a service calculation, and surprising if you expected rounding.
 
 ### 2. The same gap in months
 

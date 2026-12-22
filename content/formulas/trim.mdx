@@ -53,7 +53,7 @@ faq:
   - q: Why does my lookup fail on data that looks identical?
     a: Almost always a trailing space. It is invisible on screen and makes two apparently identical values different. Compare =LEN(A2) against =LEN(TRIM(A2)) — if they differ, that is your answer.
   - q: How do I remove non-breaking spaces?
-    a: Use =TRIM(SUBSTITUTE(A2,CHAR(160)," ")). The SUBSTITUTE converts them to ordinary spaces first, then TRIM removes them. This combination handles almost all pasted-from-the-web text.
+    a: Use =TRIM(SUBSTITUTE(A2,CHAR(160)," ")). The SUBSTITUTE converts them to ordinary spaces first, then TRIM removes the extra ones. This combination handles almost all pasted-from-the-web text.
   - q: Can TRIM clean a whole column at once?
     a: Write it in a helper column, fill down, then copy and paste as values over the original. Power Query is better for anything you have to repeat every month.
   - q: Does TRIM remove line breaks?

@@ -51,8 +51,8 @@ mistakes:
     title: Testing for a weekend with the wrong numbers
     body: With return_type 2, the weekend is 6 and 7. With the default, it is 1 and 7. A rule written for one and used with the other misclassifies two days a week and looks fine on a spot check.
   - level: warning
-    title: 'Dates stored as text return #VALUE!'
-    body: WEEKDAY needs a real date. A cell holding "01/15/2026" as text fails. Dates imported from other systems are text far more often than they look it — a date sitting on the left of its cell rather than the right is the giveaway.
+    title: 'Dates stored as text can return #VALUE!'
+    body: WEEKDAY needs a real date. A cell holding "01/15/2026" as text may fail, depending on regional settings. Dates imported from other systems are text far more often than they look it — a date sitting on the left of its cell rather than the right is the giveaway.
   - level: warning
     title: Assuming it knows about public holidays
     body: WEEKDAY only knows about the seven-day cycle. Christmas Day on a Thursday is a weekday as far as it is concerned. For working days that account for holidays, use NETWORKDAYS with a holiday list.
@@ -66,7 +66,7 @@ faq:
   - q: How do I count how many Mondays are in a range?
     a: '=SUMPRODUCT((WEEKDAY(A2:A100, 2) = 1) * 1). SUMPRODUCT applies WEEKDAY to every date and adds up the TRUEs. Multiplying by 1 converts TRUE and FALSE into 1 and 0.'
   - q: Why does my schedule highlight the wrong days?
-    a: Nearly always the missing second argument. A conditional formatting rule written as =WEEKDAY($A2)>5 flags Saturday and Sunday only if you meant the Sunday-first numbering. Add the 2 and the rule matches the week most people work.
+    a: Nearly always the missing second argument. A conditional formatting rule written as =WEEKDAY($A2)>5 uses the Sunday-first numbering, so it flags Friday and Saturday, not the weekend. Add the 2 and the rule matches the week most people work.
 ---
 
 ## Examples

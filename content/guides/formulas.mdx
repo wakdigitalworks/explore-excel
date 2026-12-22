@@ -73,7 +73,7 @@ Formulas fail on messy data far more often than they fail on flawed logic.
 
 That third one deserves attention. Text pasted from a web page frequently contains character 160, a non-breaking space. It looks exactly like a normal space and `TRIM` ignores it completely. The `SUBSTITUTE` converts it first.
 
-When a lookup fails on data that looks identical, this is the reason more often than anything else.
+When a lookup fails on data that looks identical and `TRIM` has not fixed it, this is often the reason.
 
 ## Shape 5: handle the failure case
 

@@ -46,7 +46,7 @@ demo:
 mistakes:
   - level: error
     title: Both ends are included
-    body: NETWORKDAYS counts the start and end dates, so Monday to Monday returns 1, not 0. For elapsed working days after the start, subtract one. Whether the boundary counts is a business question, not a formula question — decide it before writing anything.
+    body: NETWORKDAYS counts the start and end dates, so a job received and finished on the same Monday returns 1, not 0. For elapsed working days after the start, subtract one. Whether the boundary counts is a business question, not a formula question — decide it before writing anything.
   - level: warning
     title: Weekends are assumed to be Saturday and Sunday
     body: NETWORKDAYS hardcodes the Western weekend. In much of the Middle East and parts of South Asia the working week differs. Use NETWORKDAYS.INTL, whose third argument lets you specify which days are weekends.

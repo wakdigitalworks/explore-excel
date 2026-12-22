@@ -21,7 +21,7 @@ One row per type of cash movement, one column per week. Nothing else.
 
 | | Week 1 | Week 2 | Week 3 | ... |
 |---|---|---|---|---|
-| Opening cash | 42,000 | =B9 | =C9 | |
+| Opening cash | 42,000 | =B10 | =C10 | |
 | Customer receipts | | | | |
 | Other receipts | | | | |
 | **Total receipts** | | | | |
@@ -75,9 +75,9 @@ Receipts are usually spread out. Payments are not. Payroll, rent, tax, loan repa
 
 ## A minimum cash buffer
 
-Zero is not a safe target. Payments clear early, customers pay late, and an unexpected bill turns up. Set a minimum cash balance in a labeled cell, say $15,000, and flag any week that falls below it:
+Zero is not a safe target. Payments clear early, customers pay late, and an unexpected bill turns up. Set a minimum cash balance in a labeled cell below the grid, say $15,000 in `B12`, and flag any week that falls below it:
 
-<Formula>=IF(C9<$B$2, "Below buffer", "")</Formula>
+<Formula>=IF(C10<$B$12, "Below buffer", "")</Formula>
 
 In the example, week five is below zero and week six, at $7,600, is still below the buffer. Two weeks need action, not one.
 

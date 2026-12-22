@@ -86,7 +86,7 @@ Sometimes two outcomes are not enough. A second IF goes in the false slot of the
 Read it as a sequence: is stock zero? If not, is it below the reorder point? If not, it is fine. Order matters — the first true condition wins, so put the most specific test first.
 
 <Callout type="tip" title="Worth knowing">
-This is exactly where IFS is clearer, if your users are on Excel 2019 or later. The same logic reads as =IFS(C5=0,"Out of stock",C5&lt;D5,"Reorder",TRUE,"OK") with no nesting at all.
+This is exactly where IFS is clearer, if your users are on Excel 2019 or later. The same logic reads as =IFS(C5=0,"Out of stock",C5<D5,"Reorder",TRUE,"OK") with no nesting at all.
 </Callout>
 
 ### 3. Returning a number rather than a label

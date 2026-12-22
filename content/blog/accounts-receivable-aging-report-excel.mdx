@@ -78,7 +78,7 @@ Then, with days past due in `H2`:
 
 The `-1` tells [XLOOKUP](/formulas/xlookup/) to find an exact match or the next smaller value. A value of 47 finds no exact 47, steps down to 31, and returns `31-60`. If your business wants a 120+ bucket next year, you add one row to the table instead of rewriting every formula.
 
-If you need to share the file with someone on an older version of Excel, [IFS](/formulas/ifs/) does the same job without the table:
+If you need to share the file with someone on Excel 2019, which has no XLOOKUP, [IFS](/formulas/ifs/) does the same job without the table:
 
 <Formula>=IFS(H2=0, "Current", H2<=30, "1-30", H2<=60, "31-60", H2<=90, "61-90", TRUE, "90+")</Formula>
 

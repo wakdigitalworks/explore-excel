@@ -63,7 +63,7 @@ When this rule misbehaves, the cause is almost always one of these anchors. The 
 - `$D7` locks the column but not the row. Every cell in row 7 reads its start date from column D, and row 8 reads from `D8`.
 - `I$6` locks the row but not the column. Every cell in column I compares against the date in `I6`, and column J against `J6`.
 
-Get one of them wrong and the result is easy to spot. With `D7` instead of `$D7`, the bars slide to the right. With `I6` instead of `I$6`, rows further down compare against blank cells and draw nothing.
+Get one of them wrong and the result is easy to spot. With `D7` instead of `$D7`, each column of the grid reads its dates from a different column of the task list, and the bars break up or vanish. With `I6` instead of `I$6`, rows further down compare against blank cells and draw nothing.
 
 If the bars look wrong, open Manage Rules and check the Applies to range first. A rule written for `I7` but applied from `I8` is off by a row everywhere.
 
