@@ -57,12 +57,12 @@ Fill it down. Anything above 1 appears more than once. Now you can sort or filte
 
 This is the right approach when the duplicates might be legitimate. Two orders from the same customer on the same day are not necessarily an error, and a script that deletes one of them is destroying a real transaction.
 
-For duplicates across several columns, join the values first:
+For duplicates across several columns, give `COUNTIFS` one range and criterion per column:
 
 <Formula>=COUNTIFS(A:A, A2, B:B, B2)</Formula>
 
-<Callout type="tip" title="Conditional formatting uses this exact formula">
-The built-in Highlight Duplicate Values rule is a COUNTIF behind the scenes. Writing it yourself gives you the count rather than just the color, which tells you whether something appears twice or two hundred times — a distinction the highlighting hides.
+<Callout type="tip" title="Conditional formatting does the same check">
+The built-in Duplicate Values highlight rule does the same check. Writing it yourself gives you the count rather than just the color, which tells you whether something appears twice or two hundred times — a distinction the highlighting hides.
 </Callout>
 
 ## 4. Power Query

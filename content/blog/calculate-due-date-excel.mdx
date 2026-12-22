@@ -82,7 +82,7 @@ which gives **February 6, 2026**.
 An invoice dated April 25, 2026 on net 30 terms is due May 25, 2026, which is Memorial Day in the US. With the holiday in the list the formula returns Tuesday, May 26. Without it, Monday the 25th.
 
 <Callout type="warning" title="Holidays must be real dates">
-If the holiday list holds text that only looks like dates, `WORKDAY` ignores it without any error. Check that each holiday cell is right-aligned or changes when you apply a different date format.
+If the holiday list holds text that only looks like dates, `WORKDAY` returns `#VALUE!` instead of a due date. Check that each holiday cell is right-aligned or changes when you apply a different date format.
 </Callout>
 
 ## Due within a number of business days

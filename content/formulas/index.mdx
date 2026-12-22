@@ -51,10 +51,10 @@ mistakes:
     body: '=INDEX(C2:C7,9) returns #REF! because the range only has six rows. This usually happens when MATCH found a position in a longer range than the one INDEX is reading from.'
   - level: warning
     title: The two ranges must line up
-    body: With INDEX and MATCH, the range MATCH searches and the range INDEX returns from must start on the same row and be the same length. A2:A7 with C2:C50 returns the wrong row without any error.
+    body: With INDEX and MATCH, the range MATCH searches and the range INDEX returns from must start on the same row and be the same length. A2:A7 with C3:C8 returns the wrong row without any error.
   - level: warning
     title: Forgetting the column number on a multi-column range
-    body: Give INDEX a range spanning several columns and omit column_num, and it returns the first column. That is a valid result, so no error appears — just the wrong field.
+    body: Give INDEX a range spanning several columns and omit column_num, and it returns the whole row. Excel 365 spills it across; older versions show only the first column. No error appears — just the wrong field.
 faq:
   - q: Why use INDEX and MATCH instead of VLOOKUP?
     a: Three reasons. It can look left as well as right, it does not break when a column is inserted, and it works in every version of Excel. The cost is that the formula is longer and takes a moment to read.

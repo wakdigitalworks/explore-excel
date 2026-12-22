@@ -44,7 +44,7 @@ demo:
 mistakes:
   - level: error
     title: Writing a range instead of conditions
-    body: '=AND(B2:B7>100) does not test each row separately in older Excel. AND collapses everything to one answer. To test row by row, put a separate AND in each row, or use COUNTIFS to count how many rows satisfy all the conditions.'
+    body: '=AND(B2:B7>100) does not test each row separately, in any version of Excel. AND collapses everything to one answer. To test row by row, put a separate AND in each row, or use COUNTIFS to count how many rows satisfy all the conditions.'
   - level: warning
     title: Chaining comparisons the way you would speak
     body: '=AND(1 < B2 < 100) does not mean what it looks like. Excel evaluates it left to right and the result is nonsense. Write two conditions — AND(B2>1, B2<100).'

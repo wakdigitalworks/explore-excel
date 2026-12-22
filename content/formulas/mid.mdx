@@ -87,7 +87,7 @@ Start at character 4, take 4 characters. Counting starts at 1, so character 4 is
 The last character, regardless of how long the code is. Computing the position rather than typing it is what makes a formula survive contact with new data.
 
 <Callout type="warning" title="Fixed positions are a trap">
-`=MID(A2, 4, 4)` is correct for every row in this sheet, and will break the first time a code arrives with a two-letter prefix instead of three, or a longer number. It will not error — it will return the wrong characters, quietly, on some rows and not others. Find the separator rather than assuming its position.
+`=MID(A2, 4, 4)` is correct for every row in this sheet, and will break the first time a code arrives with a three-letter prefix instead of two, or a longer number. It will not error — it will return the wrong characters, quietly, on some rows and not others. Find the separator rather than assuming its position.
 </Callout>
 
 ### 3. Finding the position instead of assuming it

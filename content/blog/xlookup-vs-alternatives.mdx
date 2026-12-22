@@ -17,7 +17,7 @@ Most comparisons of these three end with "use XLOOKUP, it is better". That is co
 |---|---|---|---|
 | Looks left | No | Yes | Yes |
 | Survives column insertion | No | Yes | Yes |
-| Default match type | Approximate | Exact | Exact |
+| Default match type | Approximate | Approximate | Exact |
 | Built-in not-found value | No | No | Yes |
 | Works in Excel 2019 | Yes | Yes | No |
 | Readability | Good | Fair | Good |
@@ -66,7 +66,7 @@ There is one case where the approximate match is the point rather than a hazard:
 
 Tax brackets, commission tiers, volume discounts, shipping bands — all are "find the largest threshold at or below this value". That is exactly what `TRUE` in VLOOKUP, or match mode `-1` in XLOOKUP, does.
 
-Two conditions must hold: the lookup column is numeric, and it is sorted ascending. Break either and the result is arbitrary with no warning.
+For VLOOKUP, the lookup column must be sorted ascending. Break that and the result is arbitrary with no warning. XLOOKUP's match mode `-1` does not need sorted data.
 
 ## What I would actually do
 
@@ -76,7 +76,7 @@ Two conditions must hold: the lookup column is numeric, and it is sorted ascendi
 
 **Existing VLOOKUP that works:** leave it. Rewriting working formulas introduces risk for no gain. Change it when you are editing that area anyway.
 
-**Banding:** either, with the match type set deliberately and a note in the workbook explaining that the lookup column must stay sorted.
+**Banding:** either, with the match type set deliberately and a note in the workbook explaining that the lookup column must stay sorted if you use VLOOKUP.
 
 ## The part that gets skipped
 

@@ -97,6 +97,8 @@ With TRUE, VLOOKUP finds the largest value at or below your lookup value. This i
 
 The catalog above is sorted by SKU, which is text, so an approximate match on column A would be meaningless. In a real banding table the first column would hold the lower bound of each band:
 
-<Formula>=VLOOKUP(15.20, C2:C7, 1, FALSE)</Formula>
+<Formula>=VLOOKUP(D2, F2:G5, 2, TRUE)</Formula>
+
+Here F2:G5 would be a separate band table: the lower bound of each band in F, sorted ascending, and the rate for that band in G.
 
 Two conditions have to hold for TRUE to be safe: the first column is numeric, and it is sorted ascending. On unsorted data the result is arbitrary, and Excel will not tell you. This is why FALSE should be your default.

@@ -92,5 +92,5 @@ An empty string as the replacement removes the text entirely. This is the standa
 The fourth argument picks which occurrence. Here only the second slash changes, leaving the first alone — useful when a code has a structure you want to keep partly intact.
 
 <Callout type="tip" title="The cleaning combination">
-=TRIM(SUBSTITUTE(A2, CHAR(160), " ")) is worth memorising. It converts non-breaking spaces to ordinary ones and then removes them. Between them these two functions fix the large majority of failed lookups on imported text.
+=TRIM(SUBSTITUTE(A2, CHAR(160), " ")) is worth memorising. It converts non-breaking spaces to ordinary ones and then trims the extra ones. Between them these two functions fix the large majority of failed lookups on imported text.
 </Callout>

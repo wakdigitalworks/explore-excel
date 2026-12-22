@@ -61,7 +61,7 @@ faq:
   - q: How do I count values between two numbers?
     a: Use the same range twice with two conditions. =COUNTIFS(D2:D7,">5000",D2:D7,"<13000") counts everything in between. Use >= and <= if the boundaries should be included.
   - q: How do I count unique values?
-    a: COUNTIFS cannot do this. Use =SUMPRODUCT(1/COUNTIFS(range,range)) for a count of distinct entries, or UNIQUE in Excel 365. The SUMPRODUCT version fails if the range contains blanks.
+    a: COUNTIFS cannot do this. Use =SUMPRODUCT(1/COUNTIFS(range,range)) for a count of distinct entries, or UNIQUE in Excel 365 or 2021. The SUMPRODUCT version fails if the range contains blanks.
   - q: Why does my COUNTIFS return zero?
     a: The criteria never match. This is useful information — run COUNTIFS before trusting a SUMIFS with the same criteria. A zero count explains a zero sum immediately.
   - q: Can COUNTIFS count dates?

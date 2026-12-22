@@ -58,9 +58,9 @@ faq:
   - q: What is the difference between COUNTIF and COUNTIFS?
     a: COUNTIF takes one condition and COUNTIFS takes many. Unlike SUMIF and SUMIFS the argument order is identical, so switching is safe. Use COUNTIFS by default.
   - q: How do I count duplicates?
-    a: Put =COUNTIF(A:A, A2) beside the first row and fill it down. Anything showing more than one appears more than once. Conditional formatting uses exactly this formula behind its duplicate-values rule.
+    a: Put =COUNTIF(A:A, A2) beside the first row and fill it down. Anything showing more than one appears more than once. Conditional formatting's built-in Duplicate Values rule highlights the same rows without a formula.
   - q: How do I count cells that are not empty?
-    a: Use COUNTA, which counts everything with anything in it. COUNTIF with "<>" does something subtly different and will surprise you on cells holding a formula that returns an empty string.
+    a: Use COUNTA, which counts everything with anything in it. COUNTIF with "<>" gives the same answer, and both will surprise you on cells holding a formula that returns an empty string — they look blank but are counted.
   - q: Can COUNTIF count across two columns?
     a: Not in one call. Add two COUNTIFs together, or use COUNTIFS if the conditions apply to the same rows.
   - q: Why is my COUNTIF result too high?

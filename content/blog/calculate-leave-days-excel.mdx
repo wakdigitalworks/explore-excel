@@ -38,7 +38,7 @@ Now the answer is `8`.
 A holiday that falls on a weekend is not subtracted twice. NETWORKDAYS only removes holiday dates that would otherwise have been working days. If your organization moves a weekend holiday to the Friday or Monday, list the observed date, the day people actually take off, not the official one.
 
 <Callout type="warning" title="Holidays must be real dates">
-If the holiday list was typed or pasted as text, NETWORKDAYS ignores it without any error, and every request is overcounted. Check one cell with `=ISNUMBER(A2)`. The post on [why Excel dates go wrong](/blog/excel-dates-not-working/) shows how to fix a whole column at once.
+If the holiday list was typed or pasted as text, NETWORKDAYS cannot use it: Microsoft documents a `#VALUE!` error when any argument is not a valid date. Check one cell with `=ISNUMBER(A2)`. The post on [why Excel dates go wrong](/blog/excel-dates-not-working/) shows how to fix a whole column at once.
 </Callout>
 
 ## Other weekends: NETWORKDAYS.INTL
