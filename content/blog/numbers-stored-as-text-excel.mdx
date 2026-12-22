@@ -1,0 +1,160 @@
+---
+slug: numbers-stored-as-text-excel
+title: Numbers stored as text in Excel, and how to fix every kind
+category: Troubleshooting
+summary: 'A total that comes up short, a lookup that returns #N/A on a value you can see, a column of green triangles. Six causes, the one-second tests that find them and the fix for each.'
+description: 'Numbers stored as text make SUM come up short and lookups return #N/A. Find them in one second and fix each cause, from apostrophes to trailing minus signs.'
+updated: 2026-12-25
+publish: 2026-12-25
+readingTime: 8
+template: bank-reconciliation
+related: [SUBSTITUTE, TRIM, SUMIFS, VLOOKUP]
+---
+
+A total that is a few thousand dollars short, with no error and no warning, is one of the most expensive mistakes in Excel. The amounts are on the screen. A calculator agrees with them. `SUM` gives a smaller number.
+
+The cause is almost always that some of the amounts are text that looks like numbers, and `SUM` skips text without a word. The same cells break lookups and pivot tables. There are several ways it happens, and the fix for one does nothing for another.
+
+## The example
+
+A December cash list, put together from the bank's download, an ERP export and a PDF statement. The amounts are in column D, and every one looks fine:
+
+| Row | Description | Amount as it looks | What is really in the cell |
+|---|---|---|---|
+| 2 | Northaero Supplies receipt | 4,860.00 | A number |
+| 3 | Brightline Logistics receipt | 1275.50 | Text, typed with a leading apostrophe |
+| 4 | Cedar Office Supply refund | 412.80 | Text, the column was formatted as Text |
+| 5 | Keystone Facilities deposit | 2,500.00 | Text, ends in a non-breaking space from a PDF |
+| 6 | Metro Power & Light payment | 938.42- | Text, the ERP puts the minus sign at the end |
+| 7 | Delta Castings receipt (EU office) | 1.150,00 | Text, European separators |
+| 8 | Keystone Facilities receipt | 2,140.00 | A number |
+| 9 | Northaero Supplies receipt | 9,600.00 | A number |
+
+The true total is **$20,999.88**. `=SUM(D2:D9)` returns **$16,600.00**, because it only adds the three real numbers.
+
+## The one-second tests
+
+**Alignment.** Excel right-aligns numbers and left-aligns text, unless someone has set the alignment by hand. Amounts hugging the left edge of the column are text.
+
+**The status bar.** Select the column and look at the bottom of the window. In the example it shows Count 8 but Sum 16,600.00 and Average 5,533.33. The average is far too high because it divides by 3, the numbers it could read. If the selection holds no numbers at all, Sum and Average disappear and only Count is left.
+
+**COUNT against COUNTA.** `COUNT` counts numbers, `COUNTA` counts anything that is not blank. The difference is how many cells are something other than a number:
+
+<Formula>=COUNTA(D2:D9)-COUNT(D2:D9)</Formula>
+
+In the example that is `5`. On a 4,000-row export, it tells you whether there is a problem before you start scrolling.
+
+**ISNUMBER on one cell.** To find the rows themselves, put this beside the column and fill it down:
+
+<Formula>=ISNUMBER(D2)</Formula>
+
+`TRUE` is a number. `FALSE` is text, whatever it looks like. Filter on `FALSE` and you have the list to fix.
+
+<Callout type="warning" title="Green triangles only catch the easy ones">
+Excel marks a number stored as text with a green triangle, and the warning icon beside it offers Convert to Number. In the example only rows 3 and 4 get one. Rows 5, 6 and 7 do not look like numbers to Excel at all, so they get no triangle. No triangles does not mean no problem.
+</Callout>
+
+## What breaks, and what does not
+
+- **SUM, AVERAGE, COUNT and MAX** skip text in a range. That is the short total above.
+- **SUMIFS and SUMIF** skip text in the sum range, so a summary by vendor or by month comes up short in the same way. The criteria side is more forgiving: a criterion of `10442` also matches the text `"10442"`.
+- **VLOOKUP, XLOOKUP and MATCH** are strict. The number `10442` and the text `"10442"` never match, so you get `#N/A` on a value you can see in both lists. There is more on lookups in [why your VLOOKUP returns #N/A](/blog/vlookup-not-working/).
+- **Plain arithmetic** is the exception. `=D3+D4` converts both cells, which is why a total built with `+` signs can disagree with `SUM` over the same cells.
+
+## The causes, most common first
+
+### 1. Exported or pasted as text
+
+ERP reports and bank downloads often write amounts into the file as text. Anything pasted or typed into a column already formatted as Text stays text too.
+
+**Fix for one or two cells:** click the warning icon and choose Convert to Number.
+
+**Fix for a whole column:** Text to Columns. Select the column, go to Data, Text to Columns, and press Finish without changing anything. Excel re-reads every cell and turns the clean ones into numbers. If you have split text earlier in the same session, press Next once first and check that no delimiter such as Comma is ticked, because the wizard remembers its last settings and would split `2,140.00` in two.
+
+Changing the format to Number or General on its own converts nothing. The existing cells stay text until they are re-entered or converted.
+
+### 2. A leading apostrophe
+
+An apostrophe before a number, `'1275.50`, tells Excel to keep it as text. It shows only in the formula bar, not in the cell.
+
+**Fix:** Convert to Number or Text to Columns, exactly as for cause 1. Both remove the apostrophe.
+
+### 3. Non-breaking spaces from web pages and PDFs
+
+Amounts copied from a web page, an online banking screen or a PDF often carry a non-breaking space, character 160. It is invisible at the end of a cell, and `TRIM` does not remove it.
+
+The test is `LEN`. `"2,500.00"` is eight characters, so if `=LEN(D5)` returns 9, something is hiding there. To see what:
+
+<Formula>=CODE(RIGHT(D5))</Formula>
+
+`160` confirms a non-breaking space. `32` is an ordinary space.
+
+**Fix:** remove it with [SUBSTITUTE](/formulas/substitute/), then convert:
+
+<Formula>=VALUE(TRIM(SUBSTITUTE(D5,CHAR(160),"")))</Formula>
+
+That returns `2500`. To fix the column in place instead, use Find and Replace: in the Find what box hold `Alt` and type `0160` on the number pad, leave Replace with empty, and Replace All. Then run Text to Columns.
+
+### 4. A trailing minus sign
+
+Many accounting systems print a credit or a payment as `938.42-`, with the minus sign at the end. Excel does not read that as a negative number: `VALUE` and `--` fail on it, and no green triangle appears, so Convert to Number is never offered.
+
+**Fix for a whole column:** Text to Columns handles it. Go through the wizard to the last step and press Advanced: the option for a trailing minus on negative numbers is there and normally ticked, so Finish turns `938.42-` into `-938.42`.
+
+**Fix with a formula:**
+
+<Formula>=IF(RIGHT(D6)="-",-LEFT(D6,LEN(D6)-1),--D6)</Formula>
+
+If the last character is a minus sign, it takes everything before it and makes it negative. Otherwise it converts the cell as it is. Row 6 becomes `-938.42`.
+
+### 5. Separators from another country
+
+`1.150,00` is one thousand one hundred and fifty in much of Europe and Latin America. On a computer set to US formats it is text, and `VALUE` returns `#VALUE!`.
+
+The worse case is the one that converts. `1.250` from a European file is one thousand two hundred and fifty, but a US-format Excel reads it as 1.25 with no error. Check totals from foreign files against the source.
+
+**Fix:** `NUMBERVALUE` lets you say which character is the decimal separator and which is the thousands separator, whatever your own settings are:
+
+<Formula>=NUMBERVALUE(D7,",",".")</Formula>
+
+That returns `1150`. `NUMBERVALUE` is in Excel 2013 and later. Text to Columns can do the same for a column: the Advanced button on its last step lets you set both separators.
+
+### 6. A stray space or a quick conversion
+
+For text that is a clean number apart from ordinary spaces, `=VALUE(D3)`, `=--D3` and `=D3*1` all return the number.
+
+**Paste Special without a helper column:** type `1` in an empty cell and copy it. Select the text amounts, open Paste Special (`Ctrl` `Alt` `V`), choose Values under Paste and Multiply under Operation, and press OK. Every clean text number is multiplied by 1 and becomes a real number. Delete the `1` afterwards.
+
+None of these fix causes 3, 4 or 5. They return `#VALUE!` on those rows, which is useful in its own way: any error left after a quick conversion points at a row that needs a closer look.
+
+## One formula for the whole column
+
+For a column that mixes causes 1 to 4, this converts every row in one helper column. It needs Excel 365 or 2021:
+
+<Formula>=LET(t,TRIM(SUBSTITUTE(D2,CHAR(160),"")),IF(RIGHT(t)="-",-LEFT(t,LEN(t)-1),--t))</Formula>
+
+`t` is the cell with both kinds of space removed. If it ends in a minus sign, the sign moves to the front. Real numbers pass through unchanged.
+
+In older versions, the same logic without `LET`:
+
+<Formula>=IF(RIGHT(TRIM(SUBSTITUTE(D2,CHAR(160),"")))="-",-LEFT(TRIM(SUBSTITUTE(D2,CHAR(160),"")),LEN(TRIM(SUBSTITUTE(D2,CHAR(160),"")))-1),--TRIM(SUBSTITUTE(D2,CHAR(160),"")))</Formula>
+
+Row 7 still returns `#VALUE!` on a US-format computer, and it should: a formula that guessed at separators would get `1.250` wrong. Fix that row with `NUMBERVALUE`, then paste the helper column back as values. The total is now $20,999.88.
+
+If your computer uses a semicolon as the list separator, type `;` in place of each `,` between arguments in these formulas.
+
+<Callout type="tip" title="Some numbers should stay text">
+Account codes, ZIP codes and long reference numbers are labels, not amounts. Converting them deletes leading zeros, and Excel keeps only 15 significant digits, so a 16-digit reference is changed for good. If a lookup fails because one list holds `00412` as text and the other `412` as a number, convert the lookup value instead: `=VLOOKUP(TEXT(A2,"00000"),...)` or `=VLOOKUP(A2&"",...)` for text, and `=VLOOKUP(--A2,...)` for numbers.
+</Callout>
+
+## Stopping it happening again
+
+If the same export arrives every month, load it through Power Query and set the amount column's type to Decimal Number once, using the locale option for files from another country. Each refresh then converts the same way.
+
+For files you open by hand, run the `COUNTA` minus `COUNT` test and tie the total to the control total printed on the report.
+
+Dates have the same problem, with their own causes and fixes. They are covered in [why Excel dates go wrong](/blog/excel-dates-not-working/).
+
+## Use the template
+
+The free Bank reconciliation template has a sheet for the bank statement and one for your ledger, matches each line one to one on amount, and builds the reconciliation through deposits in transit and outstanding checks. Run the `COUNTA` minus `COUNT` test on a statement before you paste it in: a text amount would not match its ledger line, and the closing balance, a `SUM` of the Amount column, would leave it out.

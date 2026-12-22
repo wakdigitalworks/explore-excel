@@ -1,0 +1,137 @@
+---
+slug: tiered-commission-formula-excel
+title: Tiered commission formula in Excel (and why most sheets get it wrong)
+category: Formulas
+summary: A tiered plan pays each slice of sales at its own rate. A slab plan pays the whole sale at the top rate reached. One formula for each, a worked example for five salespeople, and how to handle accelerators, caps and clawbacks.
+description: Tiered commission in Excel. The SUMPRODUCT formula for marginal tiers, XLOOKUP or VLOOKUP for slab plans, plus caps, accelerators and clawbacks.
+updated: 2027-02-12
+publish: 2027-02-12
+readingTime: 6
+related: [SUMPRODUCT, XLOOKUP, VLOOKUP, IF]
+---
+
+"3% up to $50,000, 5% up to $100,000, 7% up to $150,000, 10% above that." Two people can read that sentence and pay the same salesperson very different amounts.
+
+One reads it like income tax: the first $50,000 earns 3%, the next $50,000 earns 5%, and so on. That is a **tiered** or marginal plan. The other reads it as a ladder: reach $100,000 and the whole amount earns 7%. That is a **slab** plan, sometimes called a retroactive or step plan.
+
+On $132,800 of sales, the tiered reading pays $6,296.00. The slab reading pays $9,296.00. Same rate table, $3,000 apart.
+
+The most expensive commission error is usually not a broken formula. The formula works perfectly. It just calculates the other kind of plan from the one in the signed plan document.
+
+## The rate table
+
+Put the rates in a table, not inside formulas. Each row holds the sales amount where a tier starts:
+
+| Tier | From | Rate | Differential |
+|---|---|---|---|
+| 1 | $0 | 3% | 3% |
+| 2 | $50,000 | 5% | 2% |
+| 3 | $100,000 | 7% | 2% |
+| 4 | $150,000 | 10% | 3% |
+
+On the sheet this sits in `F1:I5`, with the From amounts in `G2:G5`, rates in `H2:H5` and differentials in `I2:I5`. The From column must be in ascending order.
+
+The differential column is the extra rate each tier adds on top of the one below it. The first is the first rate, `=H2`. Each one after that is the difference:
+
+<Formula>=H3-H2</Formula>
+
+Copy it down. The differential column is what makes the tiered formula short.
+
+## Tiered plan: the SUMPRODUCT formula
+
+With sales in `B2`:
+
+<Formula>=SUMPRODUCT((B2>$G$2:$G$5)*(B2-$G$2:$G$5)*$I$2:$I$5)</Formula>
+
+It looks like a trick, but the logic is simple. For each tier, `B2-$G$2:$G$5` is how far the sale goes past the start of that tier. `(B2>$G$2:$G$5)` is 1 for tiers the sale has reached and 0 for the rest, so tiers above the sale contribute nothing. Each amount past a threshold is multiplied by that tier's extra rate, and [SUMPRODUCT](/formulas/sumproduct/) adds the results.
+
+Take $132,800. It passes three thresholds:
+
+- $132,800 past $0, at 3%: $3,984.00
+- $82,800 past $50,000, at an extra 2%: $1,656.00
+- $32,800 past $100,000, at an extra 2%: $656.00
+
+Total $6,296.00. Check it the long way: $50,000 at 3% is $1,500, the next $50,000 at 5% is $2,500, and $32,800 at 7% is $2,296. Same answer.
+
+This works in every version of Excel and needs no Ctrl+Shift+Enter. To add a tier, insert a row in the table and extend the ranges. Nothing else changes.
+
+<Callout type="tip" title="Round the result">
+Differentials such as 5% minus 3% are stored with a tiny floating-point remainder. It will not normally change the cents, but wrap the formula in ROUND(...,2) if the result feeds payroll, so totals match to the cent.
+</Callout>
+
+A compact version keeps the table inside the formula as array constants:
+
+<Formula>=SUMPRODUCT((B2>{0,50000,100000,150000})*(B2-{0,50000,100000,150000})*{0.03,0.02,0.02,0.03})</Formula>
+
+It is handy for a one-off check, but nobody can see or audit the rates, and a rate change means editing every copy. Use the table.
+
+## Slab plan: the approximate-match lookup
+
+For a slab plan you need one rate, the one for the highest tier reached, times the whole sale. In Excel 365 or 2021:
+
+<Formula>=B2*XLOOKUP(B2, $G$2:$G$5, $H$2:$H$5, 0, -1)</Formula>
+
+Match mode `-1` returns the exact match or the next smaller value, which is exactly "the tier this sale has reached". The [XLOOKUP page](/formulas/xlookup/) covers the arguments.
+
+In older versions, VLOOKUP with `TRUE` does the same, provided the From column is sorted ascending:
+
+<Formula>=B2*VLOOKUP(B2, $G$2:$H$5, 2, TRUE)</Formula>
+
+The sorting rule matters. On an unsorted table VLOOKUP with `TRUE` returns the wrong rate without any error, as explained on the [VLOOKUP page](/formulas/vlookup/).
+
+Note what happens at a boundary. Both lookups treat exactly $100,000 as tier 3, because the match includes the threshold itself. If the plan says "above $100,000", the table needs $100,000.01, or the plan needs rewording. Write the rule down either way.
+
+## The worked example
+
+Five salespeople, one quarter, the rate table above:
+
+| Salesperson | Sales | Tiered | Slab | Difference |
+|---|---|---|---|---|
+| Ana Torres | $42,000 | $1,260.00 | $1,260.00 | $0.00 |
+| Ben Okafor | $87,500 | $3,375.00 | $4,375.00 | $1,000.00 |
+| Chloe Martin | $100,000 | $4,000.00 | $7,000.00 | $3,000.00 |
+| Dev Patel | $132,800 | $6,296.00 | $9,296.00 | $3,000.00 |
+| Erin Walsh | $186,400 | $11,140.00 | $18,640.00 | $7,500.00 |
+| **Total** | **$548,700** | **$26,071.00** | **$40,571.00** | **$14,500.00** |
+
+Below the first threshold the two plans agree, which is why the mistake survives testing on small numbers. Above it the gap grows quickly. Using the wrong formula here overpays or underpays the team by $14,500 in a single quarter.
+
+Chloe Martin shows the other problem with slab plans. At $99,999 the slab commission is $4,999.95. One more dollar of sales and it is $7,000.00. A cliff like that rewards holding a deal back or pulling one forward to cross the line, which is why many companies prefer tiered plans. The tiered result at $99,999 is $3,999.95, and $4,000.00 at $100,000, with no jump.
+
+## The nested IF version, and why it breaks
+
+You will see tiered commission written like this:
+
+<Formula>=IF(B2<=50000, B2*3%, IF(B2<=100000, 1500+(B2-50000)*5%, IF(B2<=150000, 4000+(B2-100000)*7%, 7500+(B2-150000)*10%)))</Formula>
+
+It gives the right answers for this table. The trouble is the 1500, 4000 and 7500. They are the commission earned on all the tiers below, worked out by hand and typed in. Change tier 2 from 5% to 6% and the 4000 and 7500 are both wrong, but the formula still returns a plausible number, so nobody notices. Add a tier and you rewrite the whole formula in every row.
+
+Nested [IF](/formulas/if/) also invites boundary errors: one `<` where the others use `<=` and a sale of exactly $100,000 lands in the wrong tier. It is fine for a quick check. It should not be the formula that pays people.
+
+## Accelerators above quota
+
+An accelerator is just a higher rate above quota. In the table above, if quota is $150,000, tier 4 at 10% is the accelerator, and the SUMPRODUCT formula handles it with no change.
+
+When each person has a different quota, put the tiers in terms of attainment instead of dollars. With quota in `E2`, attainment thresholds of 0%, 50% and 100% in `K2:K4`, and differential rates of 3%, 2% and 3% in `L2:L4` (so rates of 3%, 5% and 8%):
+
+<Formula>=SUMPRODUCT((B2>E2*$K$2:$K$4)*(B2-E2*$K$2:$K$4)*$L$2:$L$4)</Formula>
+
+Multiplying the thresholds by the quota turns them back into dollars for each person. Dev Patel with a $120,000 quota earns $5,824.00 on $132,800.
+
+## Caps
+
+A cap limits commission to a maximum. With the cap in `G7`:
+
+<Formula>=MIN(SUMPRODUCT((B2>$G$2:$G$5)*(B2-$G$2:$G$5)*$I$2:$I$5), $G$7)</Formula>
+
+With a $10,000 cap, Erin Walsh's $11,140.00 becomes $10,000.00 and the team total drops to $24,931.00. Keep the uncapped figure in its own column as well. People ask what they would have earned, and finance will want to see what the cap saved.
+
+## Clawbacks and year-to-date tiers
+
+Two notes that cause most disputes.
+
+**Tiers usually run on cumulative sales.** If the plan measures tiers over a quarter or a year, calculate commission on sales to date and subtract what has already been paid. Dev Patel's quarter was $38,000 in January, $81,500 by the end of February and $132,800 by the end of March. That pays $1,140.00, then $1,935.00, then $3,221.00, a total of $6,296.00. Resetting the tiers each month would pay only $4,010.00, because no single month gets past the lower tiers. The plan document has to say which.
+
+**Claw back by recalculating, not by rate.** Suppose a $40,000 deal in Dev Patel's quarter is cancelled. Do not claw back $40,000 at the top rate of 7% ($2,800.00) or at the average rate ($1,896.39). Recalculate commission on the reduced sales of $92,800, which is $3,640.00, and recover the difference: $2,656.00. The cancelled deal pulled sales back through a threshold, and only a full recalculation gets that right.
+
+Some locales use `;` instead of `,` between arguments, and array constants use different separators in some locales too. The formulas are otherwise the same.

@@ -4,10 +4,13 @@ name: Publish scheduled content
 # date (Pakistan time). See scripts/build-content.js for how a scheduled page
 # stays hidden until its date.
 #
-# Every Tuesday and Thursday at 7 PM Pakistan time (14:00 UTC, 9 AM in New York),
-# this checks whether anything dated today or earlier is not live yet. If so, it
-# starts the normal "Deploy exploreexcel.com" workflow on main, which rebuilds the
-# site with the newly due pages. If nothing is due, it does nothing.
+# Every day at 7 PM Pakistan time (14:00 UTC, 9 AM in New York), this checks
+# whether anything dated today or earlier is not live yet. If so, it starts the
+# normal "Deploy exploreexcel.com" workflow on main, which rebuilds the site with
+# the newly due pages. If nothing is due, it does nothing.
+#
+# Posts are dated Monday, Wednesday and Friday (three a week). Running daily also
+# catches a missed day and lets any weekday be used without editing this file.
 #
 # Run it by hand from Actions > "Publish scheduled content" > Run workflow, for
 # example after a publishing day was missed.
@@ -17,7 +20,7 @@ name: Publish scheduled content
 
 on:
   schedule:
-    - cron: '0 14 * * 2,4'
+    - cron: '0 14 * * *'
   workflow_dispatch:
 
 permissions:

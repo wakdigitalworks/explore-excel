@@ -1,0 +1,170 @@
+---
+slug: sumifs-not-working
+title: Why SUMIFS returns 0 or the wrong total
+category: Troubleshooting
+summary: A SUMIFS that comes back low, or at zero, almost never has a broken formula. It has amounts stored as text, a stray space, or a criterion written so that it never matches. Here is how to find which, in the order worth checking.
+description: SUMIFS returning 0 or a total that is too low? Text amounts, stray spaces, operators, text dates, offset ranges, wildcards and OR logic, each with its fix.
+updated: 2027-01-08
+publish: 2027-01-08
+readingTime: 8
+related: [SUMIFS, SUMIF, SUMPRODUCT, COUNTIFS]
+---
+
+A SUMIFS that returns `#VALUE!` is annoying. A SUMIFS that returns a number is more dangerous, because a wrong total looks exactly like a right one. It goes into the management pack and nobody finds out the formula skipped a row.
+
+Almost every wrong SUMIFS comes from a short list of causes. Here they are in the order worth checking, on one ledger, so you can see each one change the answer. For the basics, see the [SUMIFS formula page](/formulas/sumifs/).
+
+## The example
+
+Thirteen December expense lines, exported from the accounting system into `A1:E14`:
+
+| Date | Vendor | Account | Dept | Amount |
+|---|---|---|---|---|
+| 2026-12-01 | Keystone Facilities | Rent | Admin | $2,500.00 |
+| 2026-12-02 | Skyway Travel | Travel | Sales | $1,184.60 |
+| 2026-12-03 | Cedar Office Supply | Office supplies | Admin | $212.45 |
+| 2026-12-05 | Harbor Grill | Meals | Sales | $286.30 |
+| 2026-12-08 | Skyway Travel | Travel | Ops | $642.00 |
+| 2026-12-09 | Metro Power & Light | Utilities | Admin | $938.42 |
+| 2026-12-11 | Harbor Grill | Meals | Ops | $154.75 |
+| 2026-12-12 | Skyway Travel | Travel | Sales | $1,410.00 |
+| 2026-12-15 | Cedar Office Supply | Office supplies | Ops | $96.20 |
+| 2026-12-18 | Brightline Logistics | Freight | Ops | $1,275.50 |
+| 2026-12-22 | Skyway Travel | Travel | Sales | $875.00 |
+| 2026-12-29 | Harbor Grill | Meals | Sales | $318.90 |
+| 2026-12-30 | Skyway Travel | Travel rebillable | Sales | $730.00 |
+
+Four lines are Travel, and the receipts add up to **$4,111.60**. The formula says something else:
+
+<Formula>=SUMIFS(E2:E14, C2:C14, "Travel")</Formula>
+
+It returns **$1,826.60**. Two Travel lines are missing, and nothing on the sheet says so.
+
+<Callout type="tip" title="Count before you sum">
+Run the same criteria through COUNTIFS: `=COUNTIFS(C2:C14, "Travel")` returns 3, not 4. A wrong count points at the criteria. A right count with a wrong total points at the amounts. Here it is both.
+</Callout>
+
+## 1. Amounts stored as text
+
+The most common cause. The $875.00 on December 22 came through the export as text. SUMIFS skips text in the sum range without any error, so that line matches and adds zero. Check the whole column in one cell:
+
+<Formula>=COUNTA(E2:E14)-COUNT(E2:E14)</Formula>
+
+`COUNTA` counts every filled cell and `COUNT` only numbers, so the difference is the number of text amounts: here 1, on a clean column 0.
+
+Convert the column with Text to Columns, `VALUE`, or the green-triangle Convert to Number option. [Numbers stored as text](/blog/numbers-stored-as-text-excel/) covers every way to convert a column, including the stubborn ones. Plain `SUM` ignores text the same way, so a SUM of the column will not catch this for you.
+
+<Callout type="tip" title="SUMIFS is forgiving on the criteria side">
+Unlike VLOOKUP, SUMIFS matches a code stored as text against a number: a criterion of `6100` matches both `6100` and the text `"6100"`. Text hurts in the column you add, not usually in the one you test.
+</Callout>
+
+## 2. Extra spaces in the criteria values
+
+The December 12 line carries `"Travel "`, with a trailing space. To SUMIFS that is a different account, which is why COUNTIFS found 3 rows instead of 4.
+
+<Formula>=LEN(C9)</Formula>
+
+`Travel` has 6 characters. This returns 7. Check the criteria cell too: a space at the end of a summary label fails every row in the ledger.
+
+Fix the data, not the formula: `=TRIM(C2)` in a helper column, pasted back as values. If TRIM does not shorten the text, it is a non-breaking space from a web page or PDF, which TRIM leaves alone. Replace it first:
+
+<Formula>=TRIM(SUBSTITUTE(C2, CHAR(160), " "))</Formula>
+
+With the text amount converted and the space removed, the original formula returns **$4,111.60**. The two causes together explain the whole $2,285.00 gap.
+
+## 3. Comparison operators written wrong
+
+When a criterion compares rather than matches, the operator and the value must be joined into one text string. These all fail:
+
+| Written | What Excel does |
+|---|---|
+| `">H2"` | Compares with the text H2, so returns 0 |
+| `"<=DATE(2026,12,31)"` | Compares with that literal text, so returns 0 |
+| `">"H2` | Excel will not accept the formula at all |
+
+The working versions join with an ampersand. With 500 in `H2`, this totals every amount over $500, which is **$9,555.52** on the cleaned ledger:
+
+<Formula>=SUMIFS(E2:E14, E2:E14, ">"&H2)</Formula>
+
+The same rule covers dates, `">="&DATE(2026,12,1)`, and "not equal", `"<>"&H3`. A plain match needs no operator: `H3` alone means equals.
+
+## 4. Date criteria against text dates
+
+A period total uses two criteria on the same date column. For December 1 to 15:
+
+<Formula>=SUMIFS(E2:E14, A2:A14, ">="&DATE(2026,12,1), A2:A14, "<="&DATE(2026,12,15))</Formula>
+
+On real dates this returns **$7,424.72**. If the export left the dates as text, the comparisons never succeed and those rows drop out. When the whole column is text, the answer is 0. Test with `=ISNUMBER(A2)` and convert using [why Excel dates go wrong](/blog/excel-dates-not-working/).
+
+The second date trap is hidden times. A line stamped `12/31/2026 3:45 PM` is later than `DATE(2026,12,31)`, so `"<="&DATE(2026,12,31)` leaves it out. Use `"<"&DATE(2027,1,1)` for the end of a period instead, which includes the whole last day.
+
+## 5. Ranges of different sizes
+
+Every range in a SUMIFS must have the same number of rows and columns. Extend one and not the others:
+
+<Formula>=SUMIFS(E2:E14, C2:C15, "Travel")</Formula>
+
+and the result is `#VALUE!`. That is the good failure, because you can see it. SUMIF silently resizes the sum range instead, as the [SUMIF page](/formulas/sumif/) explains.
+
+## 6. Ranges the same size, but offset
+
+The bad failure. These ranges are both 13 rows, so there is no error:
+
+<Formula>=SUMIFS(E3:E15, C2:C14, "Travel")</Formula>
+
+But the amounts start one row lower than the accounts, so each Travel row adds the amount beneath it. The formula returns **$1,565.97**, made of office supplies, utilities and a meal, and it looks like a plausible travel figure.
+
+It usually happens when someone selects the header for one range and not the other. Select the cell and press `F2`: Excel draws a colored box around each range, and an offset is obvious. Converting the ledger to an Excel Table and writing `=SUMIFS(Expenses[Amount], Expenses[Account], "Travel")` makes it impossible, because column references cannot drift apart.
+
+## 7. Wildcards that match too much
+
+Faced with the trailing space, the tempting shortcut is a wildcard:
+
+<Formula>=SUMIFS(E2:E14, C2:C14, "*Travel*")</Formula>
+
+The asterisk matches any run of characters, so `"Travel "` now matches. So does `Travel rebillable`, the $730.00 being charged back to a client. The result, **$3,966.60**, is wrong in both directions: it adds a line that should be excluded and still skips the text amount.
+
+A question mark matches exactly one character. To match a real asterisk or question mark in your data, put a tilde in front: `"~*"` matches an asterisk and nothing else.
+
+A subtler over-match: numeric-looking criteria are compared as numbers to 15 significant digits, so long references sharing their first 15 digits match each other.
+
+## 8. Needing OR, when SUMIFS only does AND
+
+Every criteria pair must be true for a row to count, so `C2:C14, "Travel", C2:C14, "Meals"` returns 0: no row is both. Give the criterion a list and add up the results:
+
+<Formula>=SUM(SUMIFS(E2:E14, C2:C14, {"Travel","Meals"}))</Formula>
+
+SUMIFS runs once for each item in the braces and SUM adds the answers: **$4,871.55** on the cleaned ledger. Add `D2:D14, "Sales"` inside and you get Travel or Meals for Sales only, **$4,074.80**. This works in every version from Excel 2007. If the list lives in cells, say `J2:J3`, then `=SUMPRODUCT(SUMIFS(E2:E14, C2:C14, J2:J3))` works in older versions without array entry.
+
+For anything more tangled, [SUMPRODUCT](/formulas/sumproduct/) writes OR as addition:
+
+<Formula>=SUMPRODUCT(E2:E14*((C2:C14="Travel")+(C2:C14="Meals"))*(D2:D14="Sales"))</Formula>
+
+Adding is safe here because one account cannot be both. When the OR conditions test different columns, wrap the sum as `(((cond1)+(cond2))>0)`, or a row meeting both is counted twice. In locales that use a semicolon between arguments, swap each comma for a semicolon; the separators inside array braces can differ too.
+
+<Callout type="warning" title="SUMPRODUCT treats text amounts differently">
+The multiplication converts a text amount like `"875.00"` into a number, so it is included where SUMIFS skips it. On an uncleaned ledger the two disagree, which is a useful check. A word or an empty-string formula in the amount column returns `#VALUE!`.
+</Callout>
+
+## Auditing the total
+
+A formula that returns a number has not proved the number. Three checks, quickest first:
+
+1. **Count.** COUNTIFS with the same criteria should equal the lines you expect.
+2. **Text test.** `=COUNTA(E2:E14)-COUNT(E2:E14)` should be 0. Anything else is an amount the sum cannot see.
+3. **Reconcile the summary to the ledger.** List every account down a column, SUMIFS each one, and compare the total of the summary with the total of the ledger.
+
+On the uncleaned ledger, the six account totals (Rent, Travel, Office supplies, Meals, Utilities, Freight) add up to $7,609.12. `SUM(E2:E14)` is $9,749.12. The $2,140.00 difference is the line with the trailing space plus `Travel rebillable`, which has no summary row. With the summary totals in `L2:L7`, a difference line set to `=SUM(E2:E14)-SUM(L2:L7)` should be zero on every report. It does not catch the $875.00 text amount, which is missing from both sides because SUM ignores it too. That is why the text test sits beside it.
+
+For an independent check, build a PivotTable with Account in rows and Amount in values. It shows `Travel` and `Travel ` as two separate rows, which makes stray spaces visible. Or filter the Account column to Travel and read the status bar, with both Count and Numerical Count switched on (right-click the status bar): if Count is higher, some visible amounts are text.
+
+## The order to check in
+
+1. `COUNTIFS` with the same criteria: is the count right?
+2. `COUNTA` minus `COUNT` on the amounts: any text?
+3. `LEN` on a failing value and on the criteria cell: any spaces?
+4. Operators joined with `&`, dates tested with `ISNUMBER`
+5. `F2` on the formula: same size, same starting row?
+6. Reconcile the summary to the ledger
+
+Steps 1 to 3 resolve most of them. Keep step 6 on the sheet permanently, so the next problem announces itself.
