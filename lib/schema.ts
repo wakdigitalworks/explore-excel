@@ -44,7 +44,7 @@ export function organizationSchema() {
     '@type': 'Organization',
     name: SITE.name,
     url: `${SITE.url}/`,
-    logo: `${SITE.url}/og-image.png`,
+    logo: `${SITE.url}/logo-512.png`,
     description:
       'A live, interactive Excel reference. Every formula page carries a working spreadsheet you can edit in the browser.',
     founder: { '@type': 'Person', name: SITE.author.name },
@@ -84,7 +84,7 @@ export function articleSchema(f: FormulaMeta) {
       url: SITE.url,
       logo: {
         '@type': 'ImageObject',
-        url: `${SITE.url}/logo-mark.svg`,
+        url: `${SITE.url}/logo-512.png`,
       },
     },
     mainEntityOfPage: {
