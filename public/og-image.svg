@@ -17,10 +17,10 @@
   <text x="80" y="428" font-family="Inter, Arial, sans-serif" font-size="26" fill="#4A4A48">A live spreadsheet on every formula page. Edit it and watch the result change.</text>
 
   <rect x="80" y="490" width="1040" height="1" fill="#E4E4E0"/>
-  <text x="80" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#0F6E56">21 formulas</text>
-  <text x="272" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#A3A39F">·</text>
-  <text x="300" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#0F6E56">8 free templates</text>
-  <text x="546" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#A3A39F">·</text>
-  <text x="574" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#0F6E56">6 guides</text>
+  <text x="80" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#0F6E56">29 formulas</text>
+  <text x="224" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#A3A39F">·</text>
+  <text x="248" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#0F6E56">21 free templates</text>
+  <text x="444" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#A3A39F">·</text>
+  <text x="468" y="540" font-family="JetBrains Mono, monospace" font-size="21" fill="#0F6E56">6 guides</text>
   <text x="80" y="578" font-family="Inter, Arial, sans-serif" font-size="19" fill="#6B6B6B">exploreexcel.com</text>
 </svg>
