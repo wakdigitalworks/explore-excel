@@ -68,13 +68,23 @@ function Chevron() {
   );
 }
 
-export function BrandMark() {
+/**
+ * The interlocking EE mark. Drawn on a 100 x 100 grid: bars are 19 units
+ * thick, gaps 3.3, seams at 45 degrees. On dark backgrounds the first E
+ * turns white and the seam triangles go pale, so the mark keeps its contrast.
+ */
+export function BrandMark({ onDark = false }: { onDark?: boolean }) {
+  const first = onDark ? '#FFFFFF' : '#0F6E56';
+  const seam = onDark ? '#D5F0E2' : '#14805F';
   return (
-    <span className="brand-mark" aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </span>
+    <svg className="brand-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      <polygon fill={first} points="0,0 58.5,0 39.5,19 19,19 19,40.5 48.2,40.5 48.2,59.5 19,59.5 19,81 58.5,81 39.5,100 0,100" />
+      <polygon fill={seam} points="60.7,2.5 60.7,19 44.2,19" />
+      <polygon fill={seam} points="60.7,83.5 60.7,100 44.2,100" />
+      <polygon fill="#1D9E75" points="41.6,22.3 60.7,22.3 60.7,40.5 89.8,40.5 89.8,59.5 60.7,59.5 60.7,77.7 41.6,77.7 41.6,62.8 51.5,62.8 51.5,37.2 41.6,37.2" />
+      <polygon fill="#5DCAA5" points="64,0 100,0 100,19 64,19" />
+      <polygon fill="#5DCAA5" points="64,81 100,81 100,100 64,100" />
+    </svg>
   );
 }
 

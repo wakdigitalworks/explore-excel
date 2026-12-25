@@ -37,7 +37,7 @@ export default function Footer() {
       <div className="shell foot-in">
         <div>
           <Link className="brand" href="/">
-            <BrandMark />
+            <BrandMark onDark />
             <span className="brand-txt" style={{ color: '#fff' }}>
               Explore<b style={{ color: 'var(--em-300)' }}>Excel</b>
             </span>

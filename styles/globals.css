@@ -73,14 +73,7 @@ input { font-family: inherit; font-size: inherit; }
   height: 66px; display: flex; align-items: center; gap: 34px;
 }
 .brand { display: flex; align-items: center; gap: 11px; flex-shrink: 0; }
-.brand-mark {
-  width: 34px; height: 34px; border-radius: 7px; background: var(--em-700);
-  display: flex; align-items: flex-end; justify-content: center; gap: 2.5px; padding: 0 0 8px;
-}
-.brand-mark i { width: 5px; background: var(--em-300); border-radius: 1.5px; display: block; }
-.brand-mark i:nth-child(1) { height: 8px; }
-.brand-mark i:nth-child(2) { height: 13px; }
-.brand-mark i:nth-child(3) { height: 18px; background: #fff; }
+.brand-mark { width: 30px; height: 30px; display: block; flex-shrink: 0; }
 .brand-txt { font-family: var(--display); font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
 .brand-txt b { font-weight: 600; color: var(--em-700); }
 
