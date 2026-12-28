@@ -268,3 +268,11 @@ reproduces Excel's error behaviour deliberately — mismatched ranges give
 3. Have Privacy and Terms reviewed. Both pages explain exactly what to check.
 4. Move the assistant's rate limiting to Cloudflare KV before it sees real
    traffic — the in-memory counter does not hold across edge instances.
+
+
+## WAK HQ dashboard (optional)
+
+With the `HQ_INGEST_TOKEN` repository secret set (the same value as in agents-hq), the Telegram alerts from the deploy
+and scheduled-publish workflows are also copied to the WAK HQ feed (hq.numexer.com), and the daily scheduled-publish
+run sends every page's `publish:` date to its Sites screen (`scripts/hq-schedule.mjs`). Without the secret nothing
+changes, and a dashboard problem never fails a run.
