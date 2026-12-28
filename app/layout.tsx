@@ -45,6 +45,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="apple-touch-icon" href="/apple-icon.png" />
         <link rel="manifest" href="/site.webmanifest" />
         <meta name="theme-color" content="#0f6e56" />
+        {/*
+          Google AdSense (Auto ads), exactly as AdSense gives it. It sits in the
+          shared layout, so every page carries it in its <head>. The publisher ID
+          matches public/ads.txt. A plain <script> is used rather than
+          next/script so the tag stays in the server-rendered <head> where
+          AdSense's site check looks for it.
+        */}
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4771663163341892"
+          crossOrigin="anonymous"
+        />
       </head>
       <body>
         <a className="skip" href="#main">
