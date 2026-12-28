@@ -85,6 +85,14 @@ jobs:
       # for 60 days. Re-enabling this workflow on every run is meant to keep the
       # schedule on during quiet months. If GitHub ever switches it off anyway,
       # Actions shows a banner with a button to turn it back on.
+      - name: Post the schedule to the WAK HQ dashboard (only when the HQ_INGEST_TOKEN secret is set)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          HQ_INGEST_TOKEN: ${{ secrets.HQ_INGEST_TOKEN }}
+        run: node scripts/hq-schedule.mjs
+
       - name: Keep this schedule switched on
         if: always()
         continue-on-error: true
@@ -100,6 +108,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
+          HQ_INGEST_TOKEN: ${{ secrets.HQ_INGEST_TOKEN }}
           EX_STATUS: ${{ job.status }}
           EX_EVENT: ${{ github.event_name }}
           EX_WORKFLOW: scheduled-publish

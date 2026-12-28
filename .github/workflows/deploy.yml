@@ -61,6 +61,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
+          HQ_INGEST_TOKEN: ${{ secrets.HQ_INGEST_TOKEN }}
           EX_STATUS: ${{ job.status }}
           EX_EVENT: ${{ github.event_name }}
           EX_WORKFLOW: deploy

@@ -120,33 +120,69 @@ async function send(token, fields) {
     signal: AbortSignal.timeout(20000),
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const data = await r.json().catch(() => ({}));
+  return data && data.result ? data.result : null;
 }
+
+// A copy for the WAK HQ dashboard's feed (Explore Excel tab). Off until the HQ_INGEST_TOKEN secret is set.
+export async function toHq(body) {
+  const key = env('HQ_INGEST_TOKEN');
+  if (!key) return false;
+  try {
+    const r = await fetch(env('HQ_INGEST_URL') || 'https://hq.numexer.com/ingest', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10000),
+    });
+    console.log(r.ok ? 'Copy sent to WAK HQ.' : `WAK HQ copy not accepted: HTTP ${r.status}`);
+    return r.ok;
+  } catch (err) {
+    console.log('WAK HQ copy not sent:', (err && err.name) || 'error');
+    return false;
+  }
+}
+
+const escHtml = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 async function main() {
   const token = env('TELEGRAM_BOT_TOKEN');
   const chat = env('TELEGRAM_CHAT_ID');
-  if (!token || !chat) {
+  if ((!token || !chat) && !env('HQ_INGEST_TOKEN')) {
     console.log('Telegram alerts are off: add the TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets to turn them on.');
     return;
   }
   const lines = await buildMessage();
   if (!lines) return;
-  const msg = { chat_id: chat, text: lines.join('\n').trim(), disable_web_page_preview: 'true' };
+  const text = lines.join('\n').trim();
+  const sent = token && chat ? await sendTelegram(token, chat, text) : null;
+  await toHq({
+    event: 'send', source: 'explore-excel', agent: 'explore_excel_deploy', channel: 'explore_excel',
+    chat_id: sent && sent.chat ? String(sent.chat.id) : '', message_id: sent ? sent.message_id : null,
+    text: escHtml(text), run_url: env('EX_RUN_URL'), sent_at: Math.floor(Date.now() / 1000),
+  });
+}
+
+async function sendTelegram(token, chat, text) {
+  const msg = { chat_id: chat, text, disable_web_page_preview: 'true' };
   const topic = env('TELEGRAM_TOPIC_ID');
   const tries = topic ? [{ ...msg, message_thread_id: topic }, msg] : [msg];
   for (let i = 0; i < tries.length; i++) {
     try {
-      await send(token, tries[i]);
+      const result = await send(token, tries[i]);
       console.log('Telegram message sent' + (tries[i].message_thread_id ? ' to the topic.' : '.'));
-      return;
+      return result;
     } catch (err) {
       // Never print the token; the error names only the status.
       console.log('Telegram message not sent:', err && err.name === 'Error' ? err.message : (err && err.name) || 'error');
       if (i + 1 < tries.length) console.log('Trying again without TELEGRAM_TOPIC_ID (the topic may be wrong or deleted).');
     }
   }
+  return null;
 }
 
-main().catch((err) => {
-  console.log('Telegram alert skipped:', (err && err.name) || 'error');
-});
+if (process.argv[1] && process.argv[1].endsWith('telegram-alert.mjs')) {
+  main().catch((err) => {
+    console.log('Telegram alert skipped:', (err && err.name) || 'error');
+  });
+}
